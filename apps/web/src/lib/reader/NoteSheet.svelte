@@ -45,7 +45,15 @@
 		clearTimeout(timer);
 		timer = setTimeout(save, 800);
 	}
-	async function save() {
+	// Saves run one after another: a save that starts while the first insert of a new
+	// note is still in flight (the sheet closed, or another pause in typing) would see
+	// no id yet and insert the note a second time.
+	let queue: Promise<void> = Promise.resolve();
+	function save(): Promise<void> {
+		queue = queue.then(write);
+		return queue;
+	}
+	async function write() {
 		status = 'saving';
 		try {
 			if (!body.trim()) {
