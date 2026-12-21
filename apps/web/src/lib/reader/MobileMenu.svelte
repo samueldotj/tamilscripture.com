@@ -13,6 +13,7 @@
 
 	let {
 		open = $bindable(false),
+		only = null,
 		lang,
 		book,
 		chapter,
@@ -23,6 +24,8 @@
 		onsettings
 	}: {
 		open?: boolean;
+		/** 'version': opened from the pill's version tag, so only the translations show. */
+		only?: 'version' | null;
 		lang: 'ta' | 'en';
 		book?: Book;
 		chapter?: number;
@@ -52,7 +55,7 @@
 	$effect(() => {
 		if (!open) return;
 		picked = book;
-		tab = 'book';
+		tab = only === 'version' ? 'version' : 'book';
 		void tick().then(() => {
 			const el = grid?.querySelector<HTMLElement>('[aria-current="page"]');
 			if (grid && el) grid.scrollTop = Math.max(0, el.offsetTop - grid.clientHeight / 3);
@@ -92,8 +95,8 @@
 
 {#if open}
 	<button type="button" class="scrim" aria-label={ta ? 'மூடு' : 'Close'} onclick={close}></button>
-	<div class="menu" role="dialog" aria-label={ta ? 'புத்தகம், அதிகாரம், மொழிபெயர்ப்பு' : 'Book, chapter and version'} style="--top: {top}px">
-		<div class="tabs" role="tablist">
+	<div class="menu" role="dialog" aria-label={only === 'version' ? (ta ? 'மொழிபெயர்ப்பு' : 'Translation') : ta ? 'புத்தகம், அதிகாரம், மொழிபெயர்ப்பு' : 'Book, chapter and version'} style="--top: {top}px">
+		{#if !only}<div class="tabs" role="tablist">
 			<button type="button" role="tab" aria-selected={tab === 'book'} class:on={tab === 'book'} lang="ta" onclick={() => (tab = 'book')}>{ta ? 'புத்தகம்' : 'Book'}</button>
 			<button type="button" role="tab" aria-selected={tab === 'chapter'} class:on={tab === 'chapter'} disabled={!chaptersBook} onclick={() => (tab = 'chapter')}>{ta ? 'அதிகாரம்' : 'Chapter'}</button>
 			<button type="button" role="tab" aria-selected={tab === 'version'} class:on={tab === 'version'} class="ver" onclick={() => (tab = 'version')}>{primaryMeta.short}</button>
@@ -102,7 +105,7 @@
 					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg>
 				</button>
 			{/if}
-		</div>
+		</div>{/if}
 
 		<div class="body" bind:this={grid}>
 			{#if tab === 'book'}
@@ -147,6 +150,7 @@
 			{/if}
 		</div>
 
+		{#if !only}
 		<div class="foot">
 			<div class="lang" role="group" aria-label={ta ? 'இடைமுக மொழி' : 'Interface language'}>
 				<button type="button" lang="ta" class:on={ta} aria-pressed={ta} onclick={() => settings.update({ uiLang: 'ta' })}>த</button>
@@ -170,6 +174,7 @@
 				<a href="/me/notes" onclick={close}>{ta ? 'குறிப்புகள்' : 'Notes'}</a>
 				<button type="button" onclick={() => { close(); session.signOut(); }}>{ta ? 'வெளியேறு' : 'Sign out'}</button>
 			</nav>
+		{/if}
 		{/if}
 	</div>
 {/if}

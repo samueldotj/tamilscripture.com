@@ -70,7 +70,15 @@
 
 	// ---- Phone header (design 10A): one 56px bar that slides away while reading ----
 	let chapterMenu = $state(false);
+	/** 'version' when the pill's version tag opened the menu: translations only. */
+	let menuOnly = $state<'version' | null>(null);
 	let searchOpen = $state(false);
+	/** A second tap on the same target closes the menu; a tap on the other switches to it. */
+	function openMenu(only: 'version' | null) {
+		chapterMenu = !(chapterMenu && menuOnly === only);
+		menuOnly = only;
+		searchOpen = false;
+	}
 	let inApp = false;
 	const pd = $derived(page.data as { book?: Book; chapter?: number; versions?: VersionMeta[] });
 	const curBook = $derived(pd.book && typeof pd.book === 'object' && 'slug' in pd.book ? pd.book : undefined);
@@ -186,11 +194,14 @@
 				<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
 			</button>
 		{/if}
-		<button type="button" class="m-only pill" class:open={chapterMenu} aria-expanded={chapterMenu} aria-haspopup="dialog" onclick={() => { chapterMenu = !chapterMenu; searchOpen = false; }}>
-			<span class="t" lang={curBook ? pillLang : 'ta'}>{pillTitle}</span>
-			{#if pillVersion}<span class="v">{pillVersion}</span>{/if}
-			<span class="caret" aria-hidden="true">{chapterMenu ? '▴' : '▾'}</span>
-		</button>
+		<!-- Two targets in one pill: the title opens the whole chapter menu, the version tag only the translations. -->
+		<div class="m-only pill" class:open={chapterMenu}>
+			<button type="button" class="pt" class:on={chapterMenu && menuOnly === null} aria-expanded={chapterMenu && menuOnly === null} aria-haspopup="dialog" onclick={() => openMenu(null)}>
+				<span class="t" lang={curBook ? pillLang : 'ta'}>{pillTitle}</span>
+				<span class="caret" aria-hidden="true">{chapterMenu && menuOnly === null ? '▴' : '▾'}</span>
+			</button>
+			{#if pillVersion}<button type="button" class="v" class:on={chapterMenu && menuOnly === 'version'} aria-expanded={chapterMenu && menuOnly === 'version'} aria-haspopup="dialog" aria-label={ui === 'ta' ? `மொழிபெயர்ப்பு: ${pillVersion}` : `Translation: ${pillVersion}`} onclick={() => openMenu('version')}>{pillVersion}</button>{/if}
+		</div>
 		{#if pageChapter?.audio}
 			<button type="button" class="m-only m-icon listen" class:on={pageListening} aria-label={pageListening ? (player.playing ? (ui === 'ta' ? 'இடைநிறுத்து' : 'Pause') : (ui === 'ta' ? 'தொடர்' : 'Resume')) : (ui === 'ta' ? 'கேள்' : 'Listen')} aria-pressed={pageListening && player.playing} onclick={headerListen}>
 				{#if pageListening && player.playing}
@@ -260,7 +271,7 @@
 
 <SettingsPanel bind:open={settingsOpen} />
 <VersePreview />
-<MobileMenu bind:open={chapterMenu} lang={ui} book={curBook} chapter={curChapter} versions={curVersions} {versionPath} {signinHref} top={headerH} onsettings={() => (settingsOpen = true)} />
+<MobileMenu bind:open={chapterMenu} only={menuOnly} lang={ui} book={curBook} chapter={curChapter} versions={curVersions} {versionPath} {signinHref} top={headerH} onsettings={() => (settingsOpen = true)} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -- a tap on the text is a shortcut; the bars also return on scroll up -->
 <main class="page" class:wide class:full class:bleed class:bare onclick={onPageTap} style={headerH ? `--header-h: ${headerH}px` : undefined}>
@@ -326,20 +337,24 @@
 		.bar { padding: 6px 8px 8px; gap: 8px 4px; flex-wrap: wrap; }
 		.brand, .tools { display: none; }
 		.m-only { display: flex; }
-		.m-icon { width: 36px; height: 44px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--ink-2); cursor: pointer; padding: 0; }
+		.m-icon { width: 34px; height: 44px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; color: var(--ink-2); cursor: pointer; padding: 0; }
 		.m-icon:hover { background: var(--surface-2); }
 		.m-icon.listen { color: var(--accent); }
 		.m-icon.listen.on { background: var(--hl); }
 		.m-icon.m-lang { width: 32px; }
 		.m-lang span { min-width: 28px; height: 26px; padding: 0 4px; display: flex; align-items: center; justify-content: center; border: var(--bw) solid var(--line-2); border-radius: 8px; font-family: var(--sans); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ink-2); }
 		.m-lang[lang='ta'] span { font-family: var(--tamil); font-size: 0.95rem; letter-spacing: 0; }
-		.pill { flex: 1; min-width: 0; height: 44px; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border-radius: 999px; background: var(--surface); border: var(--bw) solid var(--line-2); color: var(--ink); cursor: pointer; }
-		.pill.open { background: var(--accent-soft); border-color: var(--accent); }
+		.pill { flex: 1; min-width: 0; height: 44px; align-items: center; gap: 2px; padding: 0 4px 0 2px; border-radius: 999px; background: var(--surface); border: var(--bw) solid var(--line-2); color: var(--ink); }
+		.pill.open { border-color: var(--accent); }
+		.pill .pt { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; }
+		.pill .pt.on { background: var(--accent-soft); }
 		.pill .t { font-family: var(--sans); font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 		.pill .t[lang='ta'] { font-family: var(--tamil); font-size: 1.12rem; }
-		.pill .v { font-size: 0.75rem; color: var(--muted); white-space: nowrap; flex: none; }
-		.pill .caret { font-size: 0.7rem; color: var(--muted); margin-left: -4px; flex: none; }
-		.pill.open .v, .pill.open .caret { color: var(--accent); }
+		.pill .caret { font-size: 0.7rem; color: var(--muted); margin-left: -2px; flex: none; }
+		.pill .pt.on .caret { color: var(--accent); }
+		/* The version tag is its own button: a chip big enough to hit with a thumb. */
+		.pill .v { flex: none; height: 34px; padding: 0 7px; border: var(--bw) solid var(--line-2); border-radius: 999px; background: var(--surface-2); font-family: var(--sans); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.03em; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
+		.pill .v.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 		.ref { display: none; order: 3; flex-basis: 100%; max-width: none; }
 		.site.searching .ref { display: block; }
 		.site { z-index: 20; }
