@@ -2,7 +2,7 @@
 -- machine, versions, comment threads and what anonymous readers can see.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(39);
 
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values
@@ -62,13 +62,25 @@ select is(public.psalm_song_save_lyrics((select id from t_song),
   '{"pallavi":"கர்த்தர் என் மேய்ப்பர்\nகுறைவில்லை எனக்கு","stanzas":["புல்லுள்ள இடங்களில்\nமேய்க்கிறார் என்னை"]}', 'first draft'), 1, 'the first lyrics are version 1');
 select is(public.psalm_song_save_lyrics((select id from t_song),
   '{"pallavi":"கர்த்தர் என் மேய்ப்பர்\nகுறைவு இல்லை","stanzas":["புல்லுள்ள இடங்களில்\nமேய்க்கிறார் என்னை","அமர்ந்த தண்ணீர்களண்டை\nநடத்துகிறார்"]}'), 2, 'a second save is version 2');
-select throws_ok($$ select public.psalm_song_approve((select id from t_song)) $$, '42501', null, 'a poet cannot approve their own lyrics');
+select throws_ok($$ select public.psalm_song_submit((select id from t_song)) $$, '22023', 'the song has no music yet', 'no review before there is music');
+select pg_temp.logout();
+
+-- ---- music, alongside the lyrics in the draft ----
+select pg_temp.login('00000000-0000-0000-0000-0000000005a4');
+select throws_ok($$ select public.psalm_song_save_music((select id from t_song), '{"raga":"மோகனம்","tala":"ஆதி","stanza":["ஸ ரி க"]}') $$, '42501', null, 'a reader cannot write music');
+select pg_temp.logout();
+
+select pg_temp.login('00000000-0000-0000-0000-0000000005a2');
+select throws_ok($$ select public.psalm_song_save_music((select id from t_song), '{"raga":"","tala":"ஆதி","stanza":["ஸ"]}') $$, '22023', null, 'music needs a raga');
+select is(public.psalm_song_save_music((select id from t_song),
+  '{"raga":"மோகனம்","tala":"ஆதி","sruti":"C","tempo":72,"speed":2,"pallavi":["ஸ ரி க , | ப த ஸ'' ,"],"stanza":["க ப த ஸ'' | த ப க ரி"]}'), 1, 'the composer sets music in the draft');
 select pg_temp.logout();
 
 -- ---- comments ----
 select pg_temp.login('00000000-0000-0000-0000-0000000005a4');
 select lives_ok($$ select public.psalm_song_comment((select id from t_song), 'stanza:1', 'இரண்டாம் வரியில் ஒரு அசை கூடுதல்') $$, 'any signed-in user comments on a stanza');
 select throws_ok($$ select public.psalm_song_comment((select id from t_song), 'verse:1', 'x') $$, '22023', null, 'an unknown anchor is refused');
+select throws_ok($$ select public.psalm_song_submit((select id from t_song)) $$, '42501', null, 'a reader cannot send a song to review');
 select pg_temp.logout();
 
 -- The tables are closed to signed-in users (everything goes through the
@@ -76,8 +88,11 @@ select pg_temp.logout();
 create temp table t_thread as select id from public.psalm_song_comments where anchor = 'stanza:1' and parent_id is null;
 grant select on t_thread to authenticated;
 
+select pg_temp.login('00000000-0000-0000-0000-0000000005a1');
+select throws_ok($$ select public.psalm_song_submit((select id from t_song)) $$, '22023', 'resolve the open comments first', 'an open thread blocks the review');
+select pg_temp.logout();
+
 select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
-select throws_ok($$ select public.psalm_song_approve((select id from t_song)) $$, '22023', 'resolve the open comments first', 'an open thread blocks approval');
 select lives_ok($$ select public.psalm_song_comment((select id from t_song), null, 'சரி, திருத்தலாம்', (select id from t_thread)) $$, 'a reviewer replies');
 select pg_temp.logout();
 select is((select anchor from public.psalm_song_comments where parent_id is not null), 'stanza:1', 'a reply takes its thread''s anchor');
@@ -85,36 +100,27 @@ select is((select anchor from public.psalm_song_comments where parent_id is not 
 select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
 select throws_ok($$ select count(*) from public.psalm_song_comments $$, '42501', null, 'signed-in users cannot read the comments table directly');
 select lives_ok($$ select public.psalm_song_resolve((select id from t_thread), true) $$, 'a reviewer resolves the thread');
-select is(public.psalm_song_approve((select id from t_song), 'lyrics read well'), 'theology', 'lyrics approved: theology');
+select pg_temp.logout();
+
+-- ---- the final review ----
+select pg_temp.login('00000000-0000-0000-0000-0000000005a2');
+select is(public.psalm_song_submit((select id from t_song), 'ready'), 'review', 'the composer sends the song to review');
+select throws_ok($$ select public.psalm_song_submit((select id from t_song)) $$, '22023', null, 'a song in review is not sent again');
 select pg_temp.logout();
 
 select pg_temp.login('00000000-0000-0000-0000-0000000005a1');
 select is(public.psalm_song_save_lyrics((select id from t_song),
-  '{"pallavi":"கர்த்தர் என் மேய்ப்பர்\nகுறைவு இல்லை","stanzas":["புல்லுள்ள இடங்களில்\nமேய்க்கிறார்","அமர்ந்த தண்ணீர்களண்டை\nநடத்துகிறார்"]}'), 3, 'the poet still revises in theology');
-select pg_temp.logout();
-
--- ---- music ----
-select pg_temp.login('00000000-0000-0000-0000-0000000005a2');
-select throws_ok($$ select public.psalm_song_save_music((select id from t_song), '{"raga":"மோகனம்","tala":"ஆதி","stanza":["ஸ ரி க"]}') $$, '42501', null, 'no music before the music stage');
+  '{"pallavi":"கர்த்தர் என் மேய்ப்பர்\nகுறைவு இல்லை","stanzas":["புல்லுள்ள இடங்களில்\nமேய்க்கிறார்","அமர்ந்த தண்ணீர்களண்டை\nநடத்துகிறார்"]}', 'a small fix'), 3, 'the poet still fixes the lyrics in review');
 select pg_temp.logout();
 
 select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
-select is(public.psalm_song_approve((select id from t_song)), 'music', 'theology approved: music');
+select throws_ok($$ select public.psalm_song_approve((select id from t_song)) $$, '42501', null, 'a reviewer cannot publish');
+select throws_ok($$ select public.psalm_song_send_back((select id from t_song), 'draft', '') $$, '22023', null, 'sending back needs a reason');
+select lives_ok($$ select public.psalm_song_send_back((select id from t_song), 'draft', 'மூன்றாம் சரணம் வேண்டும்') $$, 'a reviewer sends the song back to the draft');
 select pg_temp.logout();
 
 select pg_temp.login('00000000-0000-0000-0000-0000000005a1');
-select throws_ok($$ select public.psalm_song_save_lyrics((select id from t_song), '{"stanzas":["கர்த்தர்"]}') $$, '42501', null, 'lyrics are locked in the music stage');
-select pg_temp.logout();
-
-select pg_temp.login('00000000-0000-0000-0000-0000000005a2');
-select throws_ok($$ select public.psalm_song_save_music((select id from t_song), '{"raga":"","tala":"ஆதி","stanza":["ஸ"]}') $$, '22023', null, 'music needs a raga');
-select is(public.psalm_song_save_music((select id from t_song),
-  '{"raga":"மோகனம்","tala":"ஆதி","sruti":"C","tempo":72,"speed":2,"pallavi":["ஸ ரி க , | ப த ஸ'' ,"],"stanza":["க ப த ஸ'' | த ப க ரி"]}'), 1, 'the composer saves music version 1');
-select pg_temp.logout();
-
-select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
-select is(public.psalm_song_approve((select id from t_song)), 'final', 'music approved: final');
-select throws_ok($$ select public.psalm_song_approve((select id from t_song)) $$, '42501', null, 'a reviewer cannot publish');
+select is(public.psalm_song_submit((select id from t_song)), 'review', 'the poet sends it to review again');
 select pg_temp.logout();
 
 -- ---- publishing ----
@@ -126,13 +132,17 @@ select pg_temp.login('00000000-0000-0000-0000-0000000005a5');
 select is(public.psalm_song_approve((select id from t_song)), 'published', 'a moderator publishes');
 select pg_temp.logout();
 
+select pg_temp.login('00000000-0000-0000-0000-0000000005a1');
+select throws_ok($$ select public.psalm_song_save_lyrics((select id from t_song), '{"stanzas":["கர்த்தர்"]}') $$, '42501', null, 'a published song is locked');
+select pg_temp.logout();
+
 select pg_temp.anon();
 select is(public.published_psalm_songs(23)->0->'lyrics'->'stanzas'->>0, E'புல்லுள்ள இடங்களில்\nமேய்க்கிறார்', 'anonymous readers get the latest lyrics');
 select throws_ok($$ select public.psalm_song_list() $$, '42501', null, 'anonymous readers cannot list the workshop');
 select pg_temp.logout();
 
 select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
-select throws_ok($$ select public.psalm_song_send_back((select id from t_song), 'music', 'a wrong note') $$, '42501', null, 'only a moderator unpublishes');
+select throws_ok($$ select public.psalm_song_send_back((select id from t_song), 'review', 'a wrong note') $$, '42501', null, 'only a moderator unpublishes');
 select pg_temp.logout();
 
 select * from finish();

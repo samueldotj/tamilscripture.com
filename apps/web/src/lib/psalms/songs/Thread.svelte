@@ -2,7 +2,7 @@
 	// Comment threads on one part of a song (docs/feature_psalm_songs.md §6): the
 	// pallavi, a stanza, the music or the song as a whole. Anyone signed in writes and
 	// replies; the commenter, the song's poet or composer, and reviewers resolve.
-	import { comment, deleteComment, editComment, resolveComment, type SongComment, type SongDetail } from './repo';
+	import { comment, deleteComment, editComment, resolveComment, stageName, type SongComment, type SongDetail } from './repo';
 
 	let {
 		detail,
@@ -95,7 +95,7 @@
 						<b>{t.author_name}</b>
 						<span class="meta">{when(t.created_at)}{#if t.edited_at && !t.deleted} · {ta ? 'திருத்தப்பட்டது' : 'edited'}{/if}</span>
 						{#if versionTag(t)}<span class="tag" class:stale={stale(t)} title={stale(t) ? (ta ? 'பழைய பதிப்பில் எழுதியது' : 'Written on an earlier version') : ''}>{versionTag(t)}</span>{/if}
-						<span class="tag">{t.stage}</span>
+						<span class="tag">{stageName(t.stage, ta)}</span>
 						{#if t.resolved && !t.deleted}<span class="tag ok">✓ {ta ? 'தீர்ந்தது' : 'resolved'}{#if t.resolved_by_name} · {t.resolved_by_name}{/if}</span>{/if}
 					</header>
 					{#if t.deleted}

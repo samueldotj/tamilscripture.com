@@ -44,7 +44,7 @@
 <section class="songs">
 	<h2 lang={L}>{ta ? 'சங்கீதப் பாடல் பட்டறை' : 'Psalm song workshop'}</h2>
 	<p class="muted small" lang={L}>
-		{ta ? 'கவிஞர்கள் பாடல்களைத் தொடங்கி வரிகளை எழுதுகிறார்கள், இசையமைப்பாளர்கள் ஸ்வரங்களை அமைக்கிறார்கள், மதிப்பாய்வாளர்கள் நிலைகளுக்கு ஒப்புதல் தருகிறார்கள்.' : 'Poets start songs and write lyrics, composers set the swaras, reviewers approve each stage.'}
+		{ta ? 'கவிஞர்கள் பாடல்களைத் தொடங்கி வரிகளை எழுதுகிறார்கள், இசையமைப்பாளர்கள் இசை அமைக்கிறார்கள், மதிப்பாய்வாளர்கள் (இறையியல் உட்பட) கருத்து சொல்லி இறுதி மதிப்பாய்வு செய்கிறார்கள். மதிப்பீட்டாளர்கள் வெளியிடுகிறார்கள்.' : 'Poets start songs and write lyrics, composers set the music, reviewers (theology included) comment and do the final review. Moderators publish.'}
 		<a href="/psalms/workshop">{ta ? 'பட்டறைக்குச் செல்' : 'Open the workshop'} ›</a>
 	</p>
 	<form class="appoint" onsubmit={grant}>

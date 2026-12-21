@@ -1,13 +1,13 @@
 <script lang="ts">
 	// One Tamil psalm song in the workshop (docs/feature_psalm_songs.md §5): the stage
-	// bar and what can be done in it, the lyrics and music at any saved version, a
+	// bar (draft, final review, published) and what can be done in it, the lyrics and music at any saved version, a
 	// comment thread on every stanza, and the song's history.
 	import { page } from '$app/state';
 	import { settings } from '$lib/settings/store.svelte';
 	import { diffWords } from '$lib/community/diff';
 	import {
-		approve, getSong, retitleSong, saveLyrics, saveMusic, sendBack,
-		STAGES, STAGE_NAMES, type SongDetail, type Stage
+		approve, getSong, retitleSong, saveLyrics, saveMusic, sendBack, submitForReview,
+		STAGES, stageName as nameOf, type SongDetail, type Stage
 	} from '$lib/psalms/songs/repo';
 	import type { Lyrics, Music } from '$lib/psalms/songs/sargam';
 	import SongSheet from '$lib/psalms/songs/SongSheet.svelte';
@@ -30,9 +30,9 @@
 	let editing = $state<'lyrics' | 'music' | null>(null);
 	let renaming = $state(false);
 	let newTitle = $state('');
-	let action = $state<'approve' | 'back' | null>(null);
+	let action = $state<'submit' | 'publish' | 'back' | null>(null);
 	let actionNote = $state('');
-	let backTo = $state<Stage>('lyrics');
+	let backTo = $state<Stage>('draft');
 	let busy = $state(false);
 	let place = $state<{ block: string; line: number; cell: number } | null>(null);
 
@@ -69,17 +69,17 @@
 	const music = $derived(musicV?.body as Music | undefined);
 	const openCount = $derived(detail?.comments.filter((c) => !c.parent_id && !c.resolved && !c.deleted).length ?? 0);
 
-	const canEditLyrics = $derived(!!song && (song.poet === meId || isMod) && (song.stage === 'lyrics' || song.stage === 'theology'));
-	const canEditMusic = $derived(!!song && roles.includes('composer') && (!song.composer || song.composer === meId || isMod) && song.stage === 'music');
-	const canApprove = $derived(!!song && roles.includes('reviewer') && song.stage !== 'published' && (song.stage !== 'final' || isMod));
-	const canSendBack = $derived(!!song && roles.includes('reviewer') && song.stage !== 'lyrics' && (song.stage !== 'published' || isMod));
-	const ownWork = $derived(!!song && !isMod && ((stageNo <= 1 && song.poet === meId) || (song.stage === 'music' && song.composer === meId)));
+	const working = $derived(!!song && (song.stage === 'draft' || song.stage === 'review'));
+	const canEditLyrics = $derived(!!song && working && (song.poet === meId || isMod));
+	const canEditMusic = $derived(!!song && working && !!song.lyrics_version && roles.includes('composer') && (!song.composer || song.composer === meId || isMod));
+	const canSubmit = $derived(!!song && song.stage === 'draft' && (song.poet === meId || song.composer === meId || roles.includes('reviewer') || isMod));
+	const canPublish = $derived(!!song && song.stage === 'review' && isMod);
+	const canSendBack = $derived(!!song && ((song.stage === 'review' && (roles.includes('reviewer') || isMod)) || (song.stage === 'published' && isMod)));
+	const missingParts = $derived(!song ? [] : [!song.lyrics_version && (ta ? 'வரிகள்' : 'lyrics'), !song.music_version && (ta ? 'இசை' : 'music')].filter(Boolean) as string[]);
 
 	const STAGE_HELP: Record<Stage, [string, string]> = {
-		lyrics: ['The poet writes the lyrics. Reviewers comment on each stanza; when every comment is resolved, a reviewer approves the lyrics.', 'கவிஞர் பாடல் வரிகளை எழுதுகிறார். மதிப்பாய்வாளர்கள் ஒவ்வொரு சரணத்திலும் கருத்து சொல்கிறார்கள்; எல்லாக் கருத்துகளும் தீர்ந்ததும் ஒரு மதிப்பாய்வாளர் ஒப்புதல் தருகிறார்.'],
-		theology: ['Reviewers check the lyrics against the psalm and sound doctrine. The poet can still revise.', 'பாடல் வரிகள் சங்கீதத்துக்கும் சரியான உபதேசத்துக்கும் ஏற்றவையா என மதிப்பாய்வாளர்கள் பார்க்கிறார்கள். கவிஞர் இன்னும் திருத்தலாம்.'],
-		music: ['The lyrics are locked. A composer sets them to swaras; reviewers listen and comment.', 'வரிகள் பூட்டப்பட்டன. இசையமைப்பாளர் ஸ்வரங்களை அமைக்கிறார்; மதிப்பாய்வாளர்கள் கேட்டுக் கருத்து சொல்கிறார்கள்.'],
-		final: ['Everything is approved. A moderator publishes the song to “Sing this psalm”, or sends it back.', 'எல்லாம் ஒப்புதல் பெற்றது. மதிப்பீட்டாளர் பாடலை “பாடுங்கள்” பகுதியில் வெளியிடுகிறார், அல்லது திருப்பி அனுப்புகிறார்.'],
+		draft: ['The poet writes the lyrics and a composer sets the music, together. Reviewers read for the psalm’s meaning and sound doctrine and comment on each stanza. When there are lyrics and music and every comment is resolved, any of them sends the song to the final review.', 'கவிஞர் வரிகளை எழுத, இசையமைப்பாளர் இசை அமைக்க, இருவரும் சேர்ந்து உழைக்கிறார்கள். மதிப்பாய்வாளர்கள் சங்கீதத்தின் பொருளுக்கும் சரியான உபதேசத்துக்கும் ஏற்றதா எனப் பார்த்து ஒவ்வொரு சரணத்திலும் கருத்து சொல்கிறார்கள். வரிகளும் இசையும் இருந்து எல்லாக் கருத்துகளும் தீர்ந்ததும், இவர்களில் யாரும் பாடலை இறுதி மதிப்பாய்வுக்கு அனுப்பலாம்.'],
+		review: ['The one approval before publishing. Reviewers read and listen to the whole song; the poet and composer can still make small fixes. A reviewer sends it back to the draft for larger changes, and a moderator publishes it to “Sing this psalm”.', 'வெளியிடுவதற்கு முன் ஒரே ஒப்புதல். மதிப்பாய்வாளர்கள் முழுப் பாடலையும் படித்துக் கேட்கிறார்கள்; கவிஞரும் இசையமைப்பாளரும் சிறு திருத்தங்கள் செய்யலாம். பெரிய மாற்றங்களுக்கு மதிப்பாய்வாளர் வரைவுக்குத் திருப்பி அனுப்புகிறார்; மதிப்பீட்டாளர் “பாடுங்கள்” பகுதியில் வெளியிடுகிறார்.'],
 		published: ['The song is in “Sing this psalm” on the Psalms explorer. A moderator can take it down to change it.', 'பாடல் சங்கீதங்கள் பக்கத்தின் “பாடுங்கள்” பகுதியில் உள்ளது. மாற்ற வேண்டுமெனில் மதிப்பீட்டாளர் அதை நீக்கலாம்.']
 	};
 
@@ -101,7 +101,8 @@
 	}
 	async function doAction(e: Event) {
 		e.preventDefault();
-		if (action === 'approve') await act(async () => { await approve(id, actionNote); action = null; actionNote = ''; });
+		if (action === 'submit') await act(async () => { await submitForReview(id, actionNote); action = null; actionNote = ''; });
+		else if (action === 'publish') await act(async () => { await approve(id, actionNote); action = null; actionNote = ''; });
 		else if (action === 'back') await act(async () => { await sendBack(id, backTo, actionNote); action = null; actionNote = ''; });
 	}
 	async function onSaveLyrics(l: Lyrics, note: string) {
@@ -118,21 +119,22 @@
 	}
 
 	const when = (s: string) => new Date(s).toLocaleString(ta ? 'ta-IN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-	const stageName = (s: Stage | null) => (s ? STAGE_NAMES[s][ta ? 'ta' : 'en'] : '');
+	const stageName = (s: string | null) => nameOf(s, ta);
 	const eventText = (a: string) =>
 		({
 			create: ta ? 'பாடலைத் தொடங்கினார்' : 'started the song',
 			lyrics: ta ? 'வரிகளைச் சேமித்தார்' : 'saved lyrics',
 			music: ta ? 'இசையைச் சேமித்தார்' : 'saved music',
+			submit: ta ? 'இறுதி மதிப்பாய்வுக்கு அனுப்பினார்' : 'sent to the final review',
 			approve: ta ? 'ஒப்புதல் தந்தார்' : 'approved',
 			send_back: ta ? 'திருப்பி அனுப்பினார்' : 'sent back',
 			publish: ta ? 'வெளியிட்டார்' : 'published',
 			unpublish: ta ? 'வெளியீட்டை நீக்கினார்' : 'unpublished',
 			retitle: ta ? 'தலைப்பை மாற்றினார்' : 'renamed'
 		})[a] ?? a;
-	const earlier = $derived(STAGES.slice(0, Math.min(stageNo, 4)));
+	const earlier = $derived(STAGES.slice(0, Math.min(stageNo, 2)));
 	$effect(() => {
-		if (action === 'back' && !earlier.includes(backTo)) backTo = earlier[earlier.length - 1] ?? 'lyrics';
+		if (action === 'back' && !earlier.includes(backTo)) backTo = earlier[0] ?? 'draft';
 	});
 
 	/** Blocks of two lyric versions, paired for the word diff. */
@@ -193,6 +195,9 @@
 			{#if openCount}
 				<p class="open">💬 {ta ? `${openCount} கருத்துகள் தீர்க்கப்பட வேண்டும்.` : `${openCount} open ${openCount === 1 ? 'comment needs' : 'comments need'} resolving before the next stage.`}</p>
 			{/if}
+			{#if song.stage === 'draft' && missingParts.length}
+				<p class="open">{ta ? `இறுதி மதிப்பாய்வுக்கு முன் தேவை: ${missingParts.join(', ')}.` : `Before the final review the song needs ${missingParts.join(' and ')}.`}</p>
+			{/if}
 			<div class="acts">
 				{#if canEditLyrics && editing !== 'lyrics'}
 					<button type="button" class="primary" onclick={() => { editing = 'lyrics'; tab = 'song'; }}>{song.lyrics_version ? (ta ? 'வரிகளைத் திருத்து' : 'Revise lyrics') : ta ? 'வரிகளை எழுது' : 'Write lyrics'}</button>
@@ -200,10 +205,11 @@
 				{#if canEditMusic && editing !== 'music'}
 					<button type="button" class="primary" onclick={() => { editing = 'music'; tab = 'song'; }}>{song.music_version ? (ta ? 'இசையைத் திருத்து' : 'Revise music') : ta ? 'இசை அமை' : 'Compose music'}</button>
 				{/if}
-				{#if canApprove}
-					<button type="button" class:primary={!canEditLyrics && !canEditMusic} disabled={ownWork} title={ownWork ? (ta ? 'உங்கள் படைப்புக்கு வேறொருவர் ஒப்புதல் தர வேண்டும்' : 'Another reviewer must approve your own work') : ''} onclick={() => { action = 'approve'; actionNote = ''; }}>
-						{song.stage === 'final' ? (ta ? 'வெளியிடு' : 'Publish') : ta ? `${stageName(song.stage)} ஒப்புதல்` : `Approve ${stageName(song.stage).toLowerCase()}`}
-					</button>
+				{#if canSubmit}
+					<button type="button" disabled={missingParts.length > 0 || openCount > 0} onclick={() => { action = 'submit'; actionNote = ''; }}>{ta ? 'இறுதி மதிப்பாய்வுக்கு அனுப்பு' : 'Send to final review'}</button>
+				{/if}
+				{#if canPublish}
+					<button type="button" class="primary" disabled={openCount > 0} onclick={() => { action = 'publish'; actionNote = ''; }}>{ta ? 'ஒப்புதல் தந்து வெளியிடு' : 'Approve and publish'}</button>
 				{/if}
 				{#if canSendBack}
 					<button type="button" onclick={() => { action = 'back'; actionNote = ''; }}>{song.stage === 'published' ? (ta ? 'வெளியீட்டை நீக்கு' : 'Unpublish') : ta ? 'திருப்பி அனுப்பு' : 'Send back'}</button>
@@ -211,7 +217,7 @@
 			</div>
 			{#if action}
 				<form class="action" onsubmit={doAction}>
-					{#if action === 'back'}
+					{#if action === 'back' && earlier.length > 1}
 						<label><span>{ta ? 'எந்த நிலைக்கு' : 'Back to'}</span>
 							<select bind:value={backTo}>{#each earlier as st (st)}<option value={st}>{stageName(st)}</option>{/each}</select>
 						</label>

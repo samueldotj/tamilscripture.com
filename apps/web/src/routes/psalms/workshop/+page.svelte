@@ -6,7 +6,7 @@
 	import { settings } from '$lib/settings/store.svelte';
 	import { loadPsalmsIndex } from '$lib/psalms/load';
 	import type { PsalmRow } from '$lib/psalms/types';
-	import { listSongs, mySongRoles, startSong, STAGES, STAGE_NAMES, type SongRole, type SongRow, type Stage } from '$lib/psalms/songs/repo';
+	import { listSongs, mySongRoles, startSong, STAGES, stageName, type SongRole, type SongRow, type Stage } from '$lib/psalms/songs/repo';
 
 	const ta = $derived(settings.value.uiLang === 'ta');
 	let songs = $state<SongRow[]>([]);
@@ -68,8 +68,8 @@
 	<h1 lang={ta ? 'ta' : 'en'}>{ta ? 'சங்கீதப் பாடல் பட்டறை' : 'Psalm song workshop'}</h1>
 	<p class="intro" lang={ta ? 'ta' : 'en'}>
 		{ta
-			? 'கவிஞர்கள் சங்கீதங்களுக்குத் தமிழ்ப் பாடல் வரிகளை எழுதுகிறார்கள்; மதிப்பாய்வாளர்கள் வரிகளையும் இறையியலையும் பார்க்கிறார்கள்; இசையமைப்பாளர்கள் ஸ்வரங்களை அமைக்கிறார்கள். வெளியிடப்பட்ட பாடல்கள் “பாடுங்கள்” பகுதியில் தோன்றும்.'
-			: 'Poets write Tamil lyrics for the psalms, reviewers check the words and the theology, and composers set them to swaras. Published songs appear under “Sing this psalm”.'}
+			? 'கவிஞர்கள் சங்கீதங்களுக்குத் தமிழ்ப் பாடல் வரிகளை எழுதுகிறார்கள், இசையமைப்பாளர்கள் இசை அமைக்கிறார்கள், மதிப்பாய்வாளர்கள் வரிகளையும் இறையியலையும் பார்க்கிறார்கள், எல்லாரும் ஒரே வரைவில் சேர்ந்து. பின் ஒரு இறுதி மதிப்பாய்வு; வெளியிடப்பட்ட பாடல்கள் “பாடுங்கள்” பகுதியில் தோன்றும்.'
+			: 'Poets write Tamil lyrics for the psalms, composers set them to music and reviewers check the words and the theology, all together in one draft. Then comes one final review; published songs appear under “Sing this psalm”.'}
 	</p>
 	{#if roles.length}
 		<p class="roles" lang={ta ? 'ta' : 'en'}>{ta ? 'உங்கள் பங்கு:' : 'Your roles:'} {roles.map((r) => roleName[r][ta ? 1 : 0]).join(', ')}</p>
@@ -102,7 +102,7 @@
 	<div class="filters" role="group" aria-label={ta ? 'நிலை' : 'Stage'}>
 		<button type="button" class:on={filter === 'all'} aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>{ta ? 'எல்லாம்' : 'All'} <span>{songs.length}</span></button>
 		{#each STAGES as st (st)}
-			<button type="button" class:on={filter === st} aria-pressed={filter === st} onclick={() => (filter = st)} lang={ta ? 'ta' : 'en'}>{STAGE_NAMES[st][ta ? 'ta' : 'en']} <span>{count(st)}</span></button>
+			<button type="button" class:on={filter === st} aria-pressed={filter === st} onclick={() => (filter = st)} lang={ta ? 'ta' : 'en'}>{stageName(st, ta)} <span>{count(st)}</span></button>
 		{/each}
 	</div>
 
@@ -124,7 +124,7 @@
 								· {when(s.updated_at)}
 							</span>
 						</span>
-						<span class="stage stage-{s.stage}" lang={ta ? 'ta' : 'en'}>{STAGE_NAMES[s.stage][ta ? 'ta' : 'en']}</span>
+						<span class="stage stage-{s.stage}" lang={ta ? 'ta' : 'en'}>{stageName(s.stage, ta)}</span>
 						{#if s.open_comments}<span class="open" title={ta ? 'திறந்த கருத்துகள்' : 'Open comments'}>💬 {s.open_comments}</span>{/if}
 					</a>
 				</li>
@@ -166,7 +166,7 @@
 	.sub { font-size: 0.78rem; color: var(--muted); }
 	.stage { font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--surface-3); white-space: nowrap; }
 	.stage-published { background: var(--good-soft); color: var(--good); }
-	.stage-final { background: var(--accent-soft); color: var(--accent); }
+	.stage-review { background: var(--accent-soft); color: var(--accent); }
 	.open { font-size: 0.8rem; color: var(--amber); white-space: nowrap; }
 	.muted { color: var(--muted); }
 	.err { color: var(--bad); }

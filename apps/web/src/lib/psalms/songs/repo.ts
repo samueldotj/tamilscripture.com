@@ -7,17 +7,24 @@ import { sb } from '$lib/supabase/client';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '$lib/supabase/config';
 import type { Lyrics, Music } from './sargam';
 
-export type Stage = 'lyrics' | 'theology' | 'music' | 'final' | 'published';
+// Two stages before publishing (20261223100000_psalm_songs_two_stages.sql): the
+// poet, composer and reviewers work together in the draft, then one final review.
+export type Stage = 'draft' | 'review' | 'published';
 export type SongRole = 'poet' | 'composer' | 'reviewer' | 'moderator';
 
-export const STAGES: Stage[] = ['lyrics', 'theology', 'music', 'final', 'published'];
-export const STAGE_NAMES: Record<Stage, { en: string; ta: string }> = {
+export const STAGES: Stage[] = ['draft', 'review', 'published'];
+/** Names of the stages, and of the four older ones that history and comments
+ * written before 23 Dec 2026 still carry. */
+export const STAGE_NAMES: Record<string, { en: string; ta: string }> = {
+	draft: { en: 'Draft', ta: 'வரைவு' },
+	review: { en: 'Final review', ta: 'இறுதி மதிப்பாய்வு' },
+	published: { en: 'Published', ta: 'வெளியிடப்பட்டது' },
 	lyrics: { en: 'Lyrics', ta: 'பாடல் வரிகள்' },
 	theology: { en: 'Theology', ta: 'இறையியல்' },
 	music: { en: 'Music', ta: 'இசை' },
-	final: { en: 'Final', ta: 'இறுதி' },
-	published: { en: 'Published', ta: 'வெளியிடப்பட்டது' }
+	final: { en: 'Final', ta: 'இறுதி' }
 };
+export const stageName = (s: string | null | undefined, ta: boolean) => (s ? (STAGE_NAMES[s]?.[ta ? 'ta' : 'en'] ?? s) : '');
 
 export interface SongRow {
 	id: string;
@@ -46,7 +53,7 @@ export interface SongComment {
 	id: string;
 	parent_id: string | null;
 	anchor: string;
-	stage: Stage;
+	stage: string;
 	lyrics_version: number | null;
 	music_version: number | null;
 	author: string;
@@ -60,9 +67,9 @@ export interface SongComment {
 }
 
 export interface SongEvent {
-	action: 'create' | 'lyrics' | 'music' | 'approve' | 'send_back' | 'publish' | 'unpublish' | 'retitle';
-	from_stage: Stage | null;
-	to_stage: Stage | null;
+	action: 'create' | 'lyrics' | 'music' | 'submit' | 'approve' | 'send_back' | 'publish' | 'unpublish' | 'retitle';
+	from_stage: string | null;
+	to_stage: string | null;
 	note: string | null;
 	actor_name: string;
 	at: string;
@@ -115,6 +122,7 @@ export const saveLyrics = (id: string, body: Lyrics, note?: string) =>
 	rpc<number>('psalm_song_save_lyrics', { p_song: id, p_body: body, p_note: note || null });
 export const saveMusic = (id: string, body: Music, note?: string) =>
 	rpc<number>('psalm_song_save_music', { p_song: id, p_body: body, p_note: note || null });
+export const submitForReview = (id: string, note?: string) => rpc<Stage>('psalm_song_submit', { p_song: id, p_note: note || null });
 export const approve = (id: string, note?: string) => rpc<Stage>('psalm_song_approve', { p_song: id, p_note: note || null });
 export const sendBack = (id: string, to: Stage, note: string) => rpc<void>('psalm_song_send_back', { p_song: id, p_to: to, p_note: note });
 export const comment = (id: string, anchor: string, body: string, parent?: string) =>

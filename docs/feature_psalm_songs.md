@@ -7,19 +7,20 @@ This builds track A, step T5, of the Psalms explorer's Tamil milestone (`feature
 - The music is typed by the composer, as Carnatic sargam or as western notation, not taken from the psalter tunes.
 - The text lives in Postgres, not in `data/psalter/tamil/`, so a poet, a composer and reviewers can work on a song together before anyone publishes it.
 
-A poet writes Tamil lyrics for a psalm. Reviewers check the words, then the theology. A composer sets the lyrics to one sargam melody. Reviewers listen and comment. A moderator then publishes the song to "Sing this psalm" on the Psalms explorer. Every stanza has its own comment thread with replies. Every save of the lyrics or the music is kept as a version.
+A poet writes Tamil lyrics for a psalm while a composer sets them to music and reviewers, theologians among them, read and comment: all three work together in one draft. The song then goes to one final review, and a moderator publishes it to "Sing this psalm" on the Psalms explorer. Every stanza has its own comment thread with replies. Every save of the lyrics or the music is kept as a version.
 
 ## 1. Decisions
 
 | Question | Decision |
 |---|---|
-| Stages | Lyrics → Theology → Music → Final → Published. |
+| Stages | Draft → Final review → Published. Until 23 Dec 2026 there were four stages before publishing (Lyrics → Theology → Music → Final); the migration `20261223100000_psalm_songs_two_stages.sql` moved songs in the first three to the draft and songs in Final to the review. |
 | Roles | Site-wide song roles (poet, composer, reviewer), given by moderators. They are separate from the dictionary's reviewer role. A site moderator holds every song role. |
 | Who sees drafts | Any signed-in user reads the workshop and comments. Anonymous readers see only published songs. |
 | Music | The composer chooses per song: typed Carnatic sargam (swaras, with raga, tala, sruti and tempo), or western notation (ABC note text, with key, time signature and tempo), drawn as staff notation. A song is in one notation, not both. There is no audio file. Western notation was added on 22 Dec 2026. |
 | Melody scope | One melody for the pallavi and one for the stanzas. Every stanza is sung to the stanza melody. |
-| Approval | Any reviewer approves the Lyrics, Theology and Music stages. Only a moderator publishes. |
-| Sending back | Reviewers send a song back to any earlier stage and must give a reason. Only a moderator can unpublish. |
+| Approval | One approval, at the end. The song's poet or composer, or a reviewer, sends the draft to the final review. A moderator approves it there, which publishes it. Theology is reviewed in the draft by reviewers; there is no separate theologian role. |
+| Fixes in review | The poet and composer can still save small fixes in the final review. Larger changes go back to the draft. |
+| Sending back | Reviewers send a song in review back to the draft and must give a reason. Only a moderator can unpublish (to the draft or the review). |
 | Versions | Every save is a numbered version. Comments record the lyrics and music versions they were written on. |
 | Licence | Published songs are CC BY 4.0, credited to the poet and the composer. |
 
@@ -30,14 +31,15 @@ Roles are stored in `psalm_song_roles (user_id, role)`. A moderator grants them 
 | Action | Who | When |
 |---|---|---|
 | Start a song (choose a psalm and a title) | poet | any time |
-| Save lyrics (new version), rename | the song's poet, or a moderator | Lyrics, Theology |
-| Save music (new version) | a composer. The first to save takes the song; after that, only they or a moderator | Music |
+| Save lyrics (new version), rename | the song's poet, or a moderator | Draft, Final review |
+| Save music (new version) | a composer (the page offers the editor once there are lyrics). The first to save takes the song; after that, only they or a moderator | Draft, Final review |
 | Comment, reply | any signed-in user | any stage |
 | Edit or delete a comment | its author (a moderator may delete) | any stage |
 | Resolve or reopen a thread | the commenter, the song's poet or composer, reviewers | any stage |
-| Approve the stage | reviewer. Not the poet on their own lyrics, nor the composer on their own music, unless they are a moderator. Every thread must be resolved first | Lyrics, Theology, Music |
-| Publish | moderator, with every thread resolved | Final |
-| Send back to an earlier stage, with a reason | reviewer (from Published, a moderator only) | Theology onward |
+| Send to the final review (`psalm_song_submit`) | the song's poet or composer, a reviewer, or a moderator. The song needs lyrics and music, and every thread must be resolved | Draft |
+| Approve and publish (`psalm_song_approve`) | moderator, with every thread resolved | Final review |
+| Send back to the draft, with a reason | reviewer or moderator | Final review |
+| Unpublish, with a reason | moderator | Published |
 
 A reply to a resolved thread reopens it. A deleted comment is kept as a tombstone and counts as resolved.
 
@@ -50,7 +52,7 @@ The migration is `supabase/migrations/20261221100000_psalm_songs.sql` and its te
 | `psalm_songs` | psalm (1–150), title, stage, poet, composer, the latest lyrics and music version numbers, published_at |
 | `psalm_song_versions` | (song, kind `lyrics`/`music`, n) → `body` jsonb, note, author |
 | `psalm_song_comments` | anchor (`general`, `pallavi`, `stanza:N`, `music`), parent (one level of replies), stage and versions at the time, resolved |
-| `psalm_song_events` | create, lyrics, music, approve, send_back, publish, unpublish, retitle: from and to stage, note, actor |
+| `psalm_song_events` | create, lyrics, music, submit, approve, send_back, publish, unpublish, retitle: from and to stage, note, actor. Older events keep the old stage names |
 | `psalm_song_roles` | user, role |
 
 Bodies:
@@ -119,7 +121,7 @@ A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m
 - **`/psalms/workshop`** (`ssr = false`, signed in). Lists every song, with filter chips by stage and a count of open comments. Poets see "New song": a psalm picker showing Tamil titles, and a title field.
 - **`/psalms/workshop/{id}`**:
   - The stage bar, and a short note on what happens in this stage.
-  - The actions the caller's roles allow: write or revise lyrics, compose or revise music, approve or publish, send back or unpublish.
+  - The actions the caller's roles allow: write or revise lyrics, compose or revise music, send to the final review, approve and publish, send back or unpublish. "Send to final review" is greyed out, with the reason shown, while lyrics or music are missing or a thread is open.
   - A Song tab with version pickers for the lyrics and the music, and "Compare with v(n−1)", a word diff of the lyrics.
   - The player and the music's own thread, a general thread, and the sheet with a thread under the pallavi and under each stanza.
   - A History tab listing every event and its note.
