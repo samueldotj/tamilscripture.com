@@ -38,10 +38,15 @@ const READER_LIMIT = 120 * 1024;
 // feature bands (eight sample cards, 10.8 kB), the family tree on person pages (1.8 kB),
 // reading history in the player store (2.1 kB) and the entity search helpers (0.4 kB),
 // and to 360 kB on 8 Nov 2026 for highlighted words and the Highlight and Draw controls
-// in the presenter and editor (353.0 kB measured; Excalidraw itself is DRAW_LIMIT's).
-const SITE_LIMIT = 360 * 1024;
+// in the presenter and editor (353.0 kB measured; Excalidraw itself is DRAW_LIMIT's),
+// and to 370 kB on 21 Dec 2026 for the Tamil psalm songs under "Sing this psalm" (the
+// sheet, sargam player and parser, 6.8 kB, a chunk loaded when the Tamil view opens,
+// and the published-songs fetch, 0.9 kB; the workshop itself is STAFF_LIMIT's).
+const SITE_LIMIT = 370 * 1024;
 const MAP_LIMIT = 480 * 1024; // gzip, the map engine chunk plus its bundled web worker
-const STAFF_LIMIT = 60 * 1024; // gzip, chunks only the /mod pages load (reviewers and moderators)
+// gzip, chunks only the /mod pages and the psalm song workshop load (reviewers,
+// moderators, poets and composers; the workshop joined on 21 Dec 2026)
+const STAFF_LIMIT = 60 * 1024;
 // gzip, the presenter's drawing layer: React and Excalidraw with every chunk only
 // it loads (its locales among them; one locale is fetched per visit). Loaded only
 // when a presenter presses D (8 Nov 2026).
@@ -57,8 +62,9 @@ function walk(dir) {
 	return out;
 }
 
-/** Output files that only /mod routes load: their route nodes, and any chunk
- *  every importer of which is itself staff-only. */
+/** Output files that only /mod routes and the psalm song workshop load (both
+ *  for contributors, not readers): their route nodes, and any chunk every
+ *  importer of which is itself staff-only. */
 function staffFiles() {
 	const manifestPath = join(client, '.vite/manifest.json');
 	const nodesDir = toPath('../.svelte-kit/generated/client-optimized/nodes/');
@@ -69,7 +75,7 @@ function staffFiles() {
 		const m = /nodes\/(\d+)\.js$/.exec(key);
 		if (!m) continue;
 		const src = readFileSync(join(nodesDir, `${m[1]}.js`), 'utf8');
-		if (/src\/routes\/mod\//.test(src)) staff.add(key);
+		if (/src\/routes\/(mod|psalms\/workshop)\//.test(src)) staff.add(key);
 	}
 	// importer lists, static and dynamic
 	const importers = new Map();
@@ -178,7 +184,7 @@ for (const file of walk(root)) {
 const kb = (n) => `${(n / 1024).toFixed(1)} kB`;
 console.log(`reader route (gzip, loaded before any lazy import): ${kb(reader)} / ${kb(READER_LIMIT)} in ${readerSet.size} files`);
 console.log(`site JavaScript (gzip, excluding map engine and /mod): ${kb(site)} / ${kb(SITE_LIMIT)}`);
-console.log(`moderation pages (gzip, /mod only): ${kb(staff)} / ${kb(STAFF_LIMIT)} in ${staffSet.size} chunks`);
+console.log(`moderation pages (gzip, /mod and /psalms/workshop): ${kb(staff)} / ${kb(STAFF_LIMIT)} in ${staffSet.size} chunks`);
 console.log(`drawing layer (gzip, presenter only, on first D): ${kb(draw)} / ${kb(DRAW_LIMIT)} in ${drawSet.size} chunks`);
 console.log(`map engine (gzip): ${kb(map)} / ${kb(MAP_LIMIT)}${mapFiles.length ? ` in ${mapFiles.join(', ')}` : ' (chunk not found)'}`);
 let ok = true;

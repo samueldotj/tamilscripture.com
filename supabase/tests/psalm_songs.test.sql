@@ -2,7 +2,7 @@
 -- machine, versions, comment threads and what anonymous readers can see.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values
@@ -71,11 +71,20 @@ select lives_ok($$ select public.psalm_song_comment((select id from t_song), 'st
 select throws_ok($$ select public.psalm_song_comment((select id from t_song), 'verse:1', 'x') $$, '22023', null, 'an unknown anchor is refused');
 select pg_temp.logout();
 
+-- The tables are closed to signed-in users (everything goes through the
+-- functions), so the thread's id is read here, outside any login.
+create temp table t_thread as select id from public.psalm_song_comments where anchor = 'stanza:1' and parent_id is null;
+grant select on t_thread to authenticated;
+
 select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
 select throws_ok($$ select public.psalm_song_approve((select id from t_song)) $$, '22023', 'resolve the open comments first', 'an open thread blocks approval');
-select lives_ok($$ select public.psalm_song_comment((select id from t_song), null, 'சரி, திருத்தலாம்', (select id from public.psalm_song_comments where anchor = 'stanza:1' and parent_id is null)) $$, 'a reviewer replies');
+select lives_ok($$ select public.psalm_song_comment((select id from t_song), null, 'சரி, திருத்தலாம்', (select id from t_thread)) $$, 'a reviewer replies');
+select pg_temp.logout();
 select is((select anchor from public.psalm_song_comments where parent_id is not null), 'stanza:1', 'a reply takes its thread''s anchor');
-select lives_ok($$ select public.psalm_song_resolve((select id from public.psalm_song_comments where anchor = 'stanza:1' and parent_id is null), true) $$, 'a reviewer resolves the thread');
+
+select pg_temp.login('00000000-0000-0000-0000-0000000005a3');
+select throws_ok($$ select count(*) from public.psalm_song_comments $$, '42501', null, 'signed-in users cannot read the comments table directly');
+select lives_ok($$ select public.psalm_song_resolve((select id from t_thread), true) $$, 'a reviewer resolves the thread');
 select is(public.psalm_song_approve((select id from t_song), 'lyrics read well'), 'theology', 'lyrics approved: theology');
 select pg_temp.logout();
 
