@@ -1,9 +1,13 @@
 <script lang="ts">
-	// The composer's editor (docs/feature_psalm_songs.md §4): raga, tala, sruti and
-	// tempo, and the swaras typed one line per lyric line, for the pallavi and for the
-	// stanzas (every stanza is sung to the same melody). The preview below lines the
-	// lyrics up under the notes, marks lines that do not fit, and plays the tune.
-	import { RAGAS, SRUTIS, TALAS, findRaga, fitIssues, type Lyrics, type Music } from './sargam';
+	// The composer's editor (docs/feature_psalm_songs.md §4). The composer writes the
+	// song in sargam (raga, tala, sruti, swaras) or in western notation (key, time
+	// signature, ABC notes), one melody line per lyric line, for the pallavi and for
+	// the stanzas (every stanza is sung to the same melody). The preview below lines
+	// the lyrics up under the notes, marks lines that do not fit, and plays the tune.
+	// Switching notation keeps what was typed in the other one until saving.
+	import { RAGAS, SRUTIS, TALAS, findRaga, type Lyrics, type Music } from './sargam';
+	import { KEYS, METERS } from './western';
+	import { fitIssues } from './notation';
 	import SongSheet from './SongSheet.svelte';
 	import SongPlayer from './SongPlayer.svelte';
 
@@ -25,8 +29,15 @@
 	let speed = $state(start.speed ?? 2);
 	let arohanam = $state(start.arohanam ?? '');
 	let avarohanam = $state(start.avarohanam ?? '');
-	let pallavi = $state((start.pallavi ?? []).join('\n'));
-	let stanza = $state((start.stanza ?? []).join('\n'));
+	let notation = $state<'sargam' | 'western'>(start.notation === 'western' ? 'western' : 'sargam');
+	let keySig = $state(start.key ?? 'G');
+	let meter = $state(start.meter ?? '4/4');
+	const startText = (l: string[] | undefined, w: boolean) => ((start.notation === 'western') === w ? (l ?? []).join('\n') : '');
+	let pallaviS = $state(startText(start.pallavi, false));
+	let stanzaS = $state(startText(start.stanza, false));
+	let pallaviW = $state(startText(start.pallavi, true));
+	let stanzaW = $state(startText(start.stanza, true));
+	const western = $derived(notation === 'western');
 	let notes = $state(start.notes ?? '');
 	let note = $state('');
 	let busy = $state(false);
@@ -36,18 +47,33 @@
 
 	const raga = $derived(ragaPick === 'other' ? undefined : RAGAS.find((r) => r.id === ragaPick));
 	const lines = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean);
-	const music = $derived<Music>({
-		raga: ragaPick === 'other' ? ragaOther.trim() : ragaPick,
-		tala,
-		sruti,
-		tempo: Number(tempo) || 72,
-		speed: Number(speed) || 2,
-		arohanam: arohanam.trim() || undefined,
-		avarohanam: avarohanam.trim() || undefined,
-		pallavi: lines(pallavi),
-		stanza: lines(stanza),
-		notes: notes.trim() || undefined
-	});
+	const music = $derived<Music>(
+		western
+			? {
+					notation: 'western',
+					raga: '',
+					tala: '',
+					key: keySig,
+					meter,
+					tempo: Number(tempo) || 72,
+					pallavi: lines(pallaviW),
+					stanza: lines(stanzaW),
+					notes: notes.trim() || undefined
+				}
+			: {
+					notation: 'sargam',
+					raga: ragaPick === 'other' ? ragaOther.trim() : ragaPick,
+					tala,
+					sruti,
+					tempo: Number(tempo) || 72,
+					speed: Number(speed) || 2,
+					arohanam: arohanam.trim() || undefined,
+					avarohanam: avarohanam.trim() || undefined,
+					pallavi: lines(pallaviS),
+					stanza: lines(stanzaS),
+					notes: notes.trim() || undefined
+				}
+	);
 	const issues = $derived(fitIssues(lyrics, music));
 	const hasPallavi = $derived(!!lyrics.pallavi?.trim());
 
@@ -66,6 +92,22 @@
 </script>
 
 <form class="ed" onsubmit={save}>
+	<div class="seg" role="group" aria-label={ta ? 'குறியீட்டு முறை' : 'Notation'}>
+		<button type="button" class:on={!western} aria-pressed={!western} onclick={() => (notation = 'sargam')}>{ta ? 'ஸ்வரம் (சர்கம்)' : 'Sargam (swaras)'}</button>
+		<button type="button" class:on={western} aria-pressed={western} onclick={() => (notation = 'western')}>{ta ? 'மேற்கத்திய இசைக் குறியீடு' : 'Western notation'}</button>
+	</div>
+
+	{#if western}
+	<div class="grid">
+		<label><span>{ta ? 'சுருதி (Key)' : 'Key'}</span>
+			<select bind:value={keySig}>{#each KEYS as k (k)}<option value={k}>{k.endsWith('m') ? `${k.slice(0, -1)} minor` : `${k} major`}</option>{/each}</select>
+		</label>
+		<label><span>{ta ? 'தாளக் குறி' : 'Time signature'}</span>
+			<select bind:value={meter}>{#each METERS as m (m)}<option value={m}>{m}</option>{/each}</select>
+		</label>
+		<label><span>{ta ? 'வேகம் (♩/நிமிடம்)' : 'Tempo (♩ per minute)'}</span><input type="number" min="20" max="300" bind:value={tempo} /></label>
+	</div>
+	{:else}
 	<div class="grid">
 		<label><span>{ta ? 'ராகம்' : 'Raga'}</span>
 			<select bind:value={ragaPick}>
@@ -89,9 +131,29 @@
 		<label class="wide"><span>{ta ? 'ஆரோகணம்' : 'Arohanam'}</span><input bind:value={arohanam} maxlength="200" lang="ta" placeholder={raga?.arohanam ?? ''} /></label>
 		<label class="wide"><span>{ta ? 'அவரோகணம்' : 'Avarohanam'}</span><input bind:value={avarohanam} maxlength="200" lang="ta" placeholder={raga?.avarohanam ?? ''} /></label>
 	</div>
+	{/if}
 
 	<button type="button" class="link" aria-expanded={help} onclick={() => (help = !help)}>{ta ? 'ஸ்வரக் குறிப்பு எழுதும் முறை' : 'How to type the notation'} {help ? '▴' : '▾'}</button>
-	{#if help}
+	{#if help && western}
+		<div class="help" lang={ta ? 'ta' : 'en'}>
+			<p>{ta ? 'பாடல் வரி ஒன்றுக்கு ABC குறிப்பு வரி ஒன்று. சுருதியும் தாளக் குறியும் மேலே அமைக்கப்படுகின்றன; இங்கு குறிப்புகள் மட்டும்.' : 'One line of ABC notes per line of lyrics. The key and time signature are set above; write notes only.'}</p>
+			<table>
+				<tbody>
+					<tr><td><code>C D E F G A B c d</code></td><td>{ta ? 'குறிப்புகள்: C நடு C; சிறிய எழுத்து ஒரு ஸ்தாயி மேல்' : 'notes: C is middle C; lower case is an octave up'}</td></tr>
+					<tr><td><code>c'  C,</code></td><td>{ta ? "' இன்னும் மேல், , கீழ்" : "' one octave higher, , one lower"}</td></tr>
+					<tr><td><code>^F  _B  =F</code></td><td>{ta ? 'ஷார்ப், ஃப்ளாட், நேச்சுரல் (அந்த அளவின் இறுதி வரை)' : 'sharp, flat, natural (to the end of the bar)'}</td></tr>
+					<tr><td><code>C  C2  C4  C/  C3/2</code></td><td>{ta ? 'கால், அரை, முழு, எட்டில் ஒன்று, புள்ளியிட்ட கால் குறிப்பு' : 'quarter, half, whole, eighth, dotted quarter'}</td></tr>
+					<tr><td><code>C&gt;D</code></td><td>{ta ? 'புள்ளியிட்ட ஜோடி' : 'dotted pair'}</td></tr>
+					<tr><td><code>C2-C</code></td><td>{ta ? 'இணைப்பு (ஒரே ஒலி)' : 'tie (one sound)'}</td></tr>
+					<tr><td><code>(D E)</code></td><td>{ta ? 'ஒரே அசையில் பாடும் குறிப்புகள்' : 'notes sung on one syllable'}</td></tr>
+					<tr><td><code>(3CDE</code></td><td>{ta ? 'மூவிணை (triplet)' : 'triplet'}</td></tr>
+					<tr><td><code>z  z2</code></td><td>{ta ? 'ஓய்வு' : 'rests'}</td></tr>
+					<tr><td><code>|  ||  |]</code></td><td>{ta ? 'அளவுக் கோடுகள்' : 'bar lines'}</td></tr>
+				</tbody>
+			</table>
+			<p>{ta ? 'சரணத்தில் மெட்டை விட அதிக வரிகள் இருந்தால் மெட்டு மீண்டும் தொடங்கும்.' : 'When a stanza has more lines than the melody, the melody starts again.'}</p>
+		</div>
+	{:else if help}
 		<div class="help" lang={ta ? 'ta' : 'en'}>
 			<p>{ta ? 'பாடல் வரி ஒன்றுக்கு ஸ்வர வரி ஒன்று. ஸ்வரங்களுக்கு இடையே இடைவெளி விடுங்கள்.' : 'One line of swaras per line of lyrics, swaras separated by spaces.'}</p>
 			<table>
@@ -112,11 +174,19 @@
 
 	{#if hasPallavi}
 		<label class="blk"><span>{ta ? 'பல்லவி மெட்டு' : 'Pallavi melody'}</span>
-			<textarea bind:value={pallavi} rows="3" lang="ta" spellcheck="false" placeholder="ஸ ரி க , | ப த ஸ' , ||"></textarea>
+			{#if western}
+				<textarea bind:value={pallaviW} rows="3" class="abc" spellcheck="false" placeholder="G2 A B | c2 B A | G4 |]"></textarea>
+			{:else}
+				<textarea bind:value={pallaviS} rows="3" lang="ta" spellcheck="false" placeholder="ஸ ரி க , | ப த ஸ' , ||"></textarea>
+			{/if}
 		</label>
 	{/if}
 	<label class="blk"><span>{ta ? 'சரண மெட்டு (எல்லாச் சரணங்களுக்கும்)' : 'Stanza melody (for every stanza)'}</span>
-		<textarea bind:value={stanza} rows="4" lang="ta" spellcheck="false" placeholder="க ப த ஸ' | த ப க ரி ||"></textarea>
+		{#if western}
+			<textarea bind:value={stanzaW} rows="4" class="abc" spellcheck="false" placeholder="B c d2 | c B A2 | G4 |]"></textarea>
+		{:else}
+			<textarea bind:value={stanzaS} rows="4" lang="ta" spellcheck="false" placeholder="க ப த ஸ' | த ப க ரி ||"></textarea>
+		{/if}
 	</label>
 	<label class="blk"><span>{ta ? 'பாடுவோருக்குக் குறிப்புகள் (விருப்பம்)' : 'Notes for singers (optional)'}</span>
 		<textarea bind:value={notes} rows="2" maxlength="4000"></textarea>
@@ -129,7 +199,7 @@
 		{/if}
 		{#if issues.length}
 			<p class="warn" lang={ta ? 'ta' : 'en'}>
-				{ta ? `${issues.length} வரிகளில் அசைகளும் ஸ்வரங்களும் பொருந்தவில்லை.` : `${issues.length} ${issues.length === 1 ? 'line has' : 'lines have'} a different number of syllables and notes.`}
+				{ta ? `${issues.length} வரிகளில் அசைகளும் குறிப்புகளும் பொருந்தவில்லை.` : `${issues.length} ${issues.length === 1 ? 'line has' : 'lines have'} a different number of syllables and notes.`}
 			</p>
 		{/if}
 		<SongSheet {lyrics} {music} {ta} {place} showFit />
@@ -152,6 +222,10 @@
 	label > span { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
 	select, input, textarea { font: inherit; padding: 0.45rem 0.65rem; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: inherit; min-height: 40px; box-sizing: border-box; width: 100%; }
 	textarea { font-family: var(--tamil); font-size: 1.02rem; line-height: 1.7; resize: vertical; }
+	textarea.abc { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.95rem; }
+	.seg { display: inline-flex; align-self: flex-start; border: 1px solid var(--line-2); border-radius: 999px; overflow: hidden; }
+	.seg button { border: 0; border-radius: 0; min-height: 38px; }
+	.seg button.on { background: var(--ink); color: var(--surface); }
 	.help { background: var(--surface-2); border-radius: var(--r-s); padding: 0.7rem 0.9rem; font-size: 0.85rem; }
 	.help p { margin: 0 0 0.5rem; }
 	.help table { border-collapse: collapse; margin-bottom: 0.5rem; }

@@ -41,9 +41,14 @@ const READER_LIMIT = 120 * 1024;
 // in the presenter and editor (353.0 kB measured; Excalidraw itself is DRAW_LIMIT's),
 // and to 370 kB on 21 Dec 2026 for the Tamil psalm songs under "Sing this psalm" (the
 // sheet, sargam player and parser, 6.8 kB, a chunk loaded when the Tamil view opens,
-// and the published-songs fetch, 0.9 kB; the workshop itself is STAFF_LIMIT's).
+// and the published-songs fetch, 0.9 kB; the ABC parser and staff line for songs in
+// western notation, about 3 kB more; abcjs is NOTATION_LIMIT's and the workshop
+// STAFF_LIMIT's).
 const SITE_LIMIT = 370 * 1024;
 const MAP_LIMIT = 480 * 1024; // gzip, the map engine chunk plus its bundled web worker
+// gzip, abcjs: staff notation for psalm songs written in western notation, imported
+// only when such a song is on the screen (21 Dec 2026; about 145 kB)
+const NOTATION_LIMIT = 170 * 1024;
 // gzip, chunks only the /mod pages and the psalm song workshop load (reviewers,
 // moderators, poets and composers; the workshop joined on 21 Dec 2026)
 const STAFF_LIMIT = 60 * 1024;
@@ -166,13 +171,18 @@ let draw = 0;
 let site = 0;
 let map = 0;
 let staff = 0;
+let notation = 0;
 const mapFiles = [];
+const notationFiles = [];
 for (const file of walk(root)) {
 	const src = readFileSync(file);
 	const gz = gzipSync(src).length;
 	if ((src.includes('maplibregl') && gz > 50 * 1024) || file.includes('maplibre-gl-worker')) {
 		map += gz;
 		mapFiles.push(file.slice(root.length));
+	} else if (src.includes('abcjs-note') && gz > 50 * 1024) {
+		notation += gz;
+		notationFiles.push(file.slice(root.length));
 	} else if (drawSet.has(file)) {
 		draw += gz;
 	} else if (staffSet.has(file)) {
@@ -187,6 +197,7 @@ console.log(`site JavaScript (gzip, excluding map engine and /mod): ${kb(site)} 
 console.log(`moderation pages (gzip, /mod and /psalms/workshop): ${kb(staff)} / ${kb(STAFF_LIMIT)} in ${staffSet.size} chunks`);
 console.log(`drawing layer (gzip, presenter only, on first D): ${kb(draw)} / ${kb(DRAW_LIMIT)} in ${drawSet.size} chunks`);
 console.log(`map engine (gzip): ${kb(map)} / ${kb(MAP_LIMIT)}${mapFiles.length ? ` in ${mapFiles.join(', ')}` : ' (chunk not found)'}`);
+console.log(`notation engine (gzip, western psalm songs only): ${kb(notation)} / ${kb(NOTATION_LIMIT)}${notationFiles.length ? ` in ${notationFiles.join(', ')}` : ' (chunk not found)'}`);
 let ok = true;
 if (!readerSet.size) {
 	console.error('FAIL: chapter route not found; has the manifest layout changed?');
@@ -197,6 +208,10 @@ if (!readerSet.size) {
 }
 if (site > SITE_LIMIT) {
 	console.error('FAIL: site JavaScript exceeds its budget');
+	ok = false;
+}
+if (notation > NOTATION_LIMIT) {
+	console.error('FAIL: the notation engine exceeds its budget');
 	ok = false;
 }
 if (staff > STAFF_LIMIT) {

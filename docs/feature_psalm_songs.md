@@ -4,7 +4,7 @@ Status: built 21 Dec 2026. The migration `20261221100000_psalm_songs.sql` applie
 
 This builds track A, step T5, of the Psalms explorer's Tamil milestone (`feature_psalms_explorer.md` §11). It differs from the original plan in three ways:
 - The words are new Tamil songs, not 1650-style metrical texts.
-- The music is typed Carnatic sargam, not psalter tunes.
+- The music is typed by the composer, as Carnatic sargam or as western notation, not taken from the psalter tunes.
 - The text lives in Postgres, not in `data/psalter/tamil/`, so a poet, a composer and reviewers can work on a song together before anyone publishes it.
 
 A poet writes Tamil lyrics for a psalm. Reviewers check the words, then the theology. A composer sets the lyrics to one sargam melody. Reviewers listen and comment. A moderator then publishes the song to "Sing this psalm" on the Psalms explorer. Every stanza has its own comment thread with replies. Every save of the lyrics or the music is kept as a version.
@@ -16,7 +16,7 @@ A poet writes Tamil lyrics for a psalm. Reviewers check the words, then the theo
 | Stages | Lyrics → Theology → Music → Final → Published. |
 | Roles | Site-wide song roles (poet, composer, reviewer), given by moderators. They are separate from the dictionary's reviewer role. A site moderator holds every song role. |
 | Who sees drafts | Any signed-in user reads the workshop and comments. Anonymous readers see only published songs. |
-| Music | Typed Carnatic sargam (swaras), with raga, tala, sruti and tempo. There is no staff notation and no audio file. |
+| Music | The composer chooses per song: typed Carnatic sargam (swaras, with raga, tala, sruti and tempo), or western notation (ABC note text, with key, time signature and tempo), drawn as staff notation. A song is in one notation, not both. There is no audio file. Western notation was added on 22 Dec 2026. |
 | Melody scope | One melody for the pallavi and one for the stanzas. Every stanza is sung to the stanza melody. |
 | Approval | Any reviewer approves the Lyrics, Theology and Music stages. Only a moderator publishes. |
 | Sending back | Reviewers send a song back to any earlier stage and must give a reason. Only a moderator can unpublish. |
@@ -90,6 +90,28 @@ A unit is one swara's time, and `speed` units make a beat. When a stanza has mor
 
 **Syllables.** A Tamil letter with its vowel sign is one syllable. A consonant with pulli (or ஃ) closes the syllable before it. Paamaalai's overrides are applied: இயேசு and கிறிஸ்து are two syllables each, திரியேக is three. Each syllable is written under a note that starts a syllable. Holds, rests and the later notes of a melisma get no syllable. A line whose syllable count differs from its note count is marked in the workshop, so the poet and composer can fix one or the other.
 
+### Western notation
+
+A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m`; 21 offered) and a `meter` (`4/4`, `3/4`, `6/8` and others). Its melody lines are ABC note text, parsed by `western.ts`. A body without `notation` is sargam, as every body saved before 22 Dec 2026 was. The migration `20261222100000_psalm_songs_western.sql` replaces `psalm_song_check_music`: western bodies need a valid key and time signature, and their lines may not contain ABC header or directive lines (`K:D`, `%%scale`), which would change the whole tune. Its tests are `psalm_songs_western.test.sql`.
+
+| Typed | Means |
+|---|---|
+| `C D E F G A B c d` … | notes. `C` is middle C; lower case is an octave up |
+| `c'` / `C,` | one octave higher / lower |
+| `^F` `_B` `=F` | sharp, flat, natural, for the rest of the bar (the key signature applies otherwise) |
+| `C` `C2` `C4` `C/` `C3/2` | quarter, half, whole, eighth, dotted quarter (`L:1/4`) |
+| `C>D` `C<D` | a dotted pair |
+| `C2-C` | a tie: one sound, and the tied note takes no syllable |
+| `(D E)` | a slur: notes sung on one syllable |
+| `(3CDE` | a triplet |
+| `[CEG]` | a chord. Its top note is the melody that is played |
+| `z` | a rest |
+| `\|` `\|\|` `\|]` `\|:` `:\|` | bar lines |
+
+**Drawing.** abcjs 6.7.3 (MIT) draws each lyric line as its own one-line tune (`StaffLine.svelte`). The clef and key signature appear on every line, and the time signature on the first line of each block. The syllables go in a `w:` line (`abcLyrics`). abcjs gives every note a lyric slot, tied and slurred ones too, so those get `*` and `_`. A syllable that continues its word ends in `-` and takes a space before `*` or `_`, because `*-பர்` would shift the rest of the line. abcjs is about 145 kB gzipped. It is imported only when a western song is on the screen, and the size check gives it its own budget (`NOTATION_LIMIT`, 170 kB), as it does the map engine.
+
+**Playing.** The player plays western songs from middle C, with the lengths in quarter notes at the tempo's ♩ per minute. It shows the key and time signature in place of the raga, tala and sruti, and plays no drone. The note being sung is lit on the staff.
+
 **Player** (`player.ts`). Web Audio plays a soft voice-like tone with vibrato over a drone of sawtooth Sa, Pa and lower Sa. The order is the pallavi, then each stanza, with the pallavi again after each stanza (this can be turned off). The tempo can be set to 0.8×, 1× or 1.2×. The note being sung is lit, read from the AudioContext's clock. Gamakas are not drawn: the player is a guide to the tune, not a performance.
 
 ## 5. Pages
@@ -103,7 +125,7 @@ A unit is one swara's time, and `speed` units make a beat. When a stanza has mor
   - A History tab listing every event and its note.
 - **Editors.**
   - `LyricsEditor`: the pallavi and the stanzas (add, move, remove), with a syllable count beside each line.
-  - `MusicEditor`: raga, tala, sruti, tempo, swaras per beat, arohanam and avarohanam, a notation help panel, and a live preview with the player and the fit warnings.
+  - `MusicEditor`: a Sargam / Western switch. Sargam has raga, tala, sruti, tempo, swaras per beat, arohanam and avarohanam. Western has key, time signature and tempo. Each has its own notation help panel. A live preview shows the player and the fit warnings. Switching keeps what was typed in the other notation until saving.
 - The workshop is linked from /mod (the "Songs" tab), from /mod → Roles, and from under "Sing this psalm" for signed-in users.
 
 ## 6. Comments
@@ -119,8 +141,8 @@ Open threads expand by themselves. Resolved threads collapse behind "Show n reso
 
 `SingPsalm.svelte` asks for the psalm's published songs with a plain PostgREST call (`publishedSongs`, no supabase-js), and caches the answer per psalm. When there are songs, chips for **English** and **தமிழ்** appear. The Tamil chip is chosen by default when the interface is Tamil. The Tamil view (`TamilSongs.svelte`, loaded lazily) shows:
 - a chip for each song, when the psalm has several
-- the raga, tala and sruti, with the player
-- the lyrics with the swaras above
+- the raga, tala and sruti (or the key and time signature), with the player
+- the lyrics with the swaras above them, or on a staff for a song in western notation
 - the credits (words, music, CC BY 4.0)
 
 /licences mentions the songs.
@@ -131,4 +153,5 @@ Open threads expand by themselves. Resolved threads collapse behind "Show n reso
 - Published songs are not in the `study.psalms` pack or the static content. They are read live from Supabase.
 - No notifications. Poets and composers find new comments from the open-comment counts on the list page.
 - No gamaka marks, and no audio recordings (track B, keerthanai, stays a separate milestone).
+- Western notation is one melody line. There is no harmony, no second voice and no chord symbols; a chord plays only its top note.
 - The lyrics diff is word by word. A changed line break shows as a joined line.

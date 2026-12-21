@@ -96,8 +96,14 @@ export function findTala(name: string | undefined): TalaDef | undefined {
 const DEFAULT_STHANA: Record<Swara, number> = { S: 0, R: 2, G: 4, M: 5, P: 7, D: 9, N: 11 };
 
 export interface Music {
+	/** How the melody lines are written; a body without it is sargam. */
+	notation?: 'sargam' | 'western';
+	/** Sargam: the raga and tala. Western: unused. */
 	raga: string;
 	tala: string;
+	/** Western: the key ("G", "Bb", "F#m") and time signature ("4/4"). */
+	key?: string;
+	meter?: string;
 	sruti?: string;
 	tempo?: number;
 	speed?: number;
@@ -114,7 +120,7 @@ export interface Lyrics {
 }
 
 export type Cell =
-	| { kind: 'note'; swara: Swara; label: string; octave: number; semitone: number; start: number; dur: number; syllable: boolean }
+	| { kind: 'note'; swara?: Swara; label: string; octave: number; semitone: number; start: number; dur: number; syllable: boolean }
 	| { kind: 'hold'; start: number; dur: number }
 	| { kind: 'rest'; start: number; dur: number }
 	| { kind: 'bar'; double: boolean };
@@ -305,32 +311,6 @@ export function underlay(line: ParsedLine, syllables: string[]): Map<number, str
  *  longer than the melody (a two-line tune for a four-line stanza). */
 export function melodyFor(melody: ParsedLine[], lineIndex: number): ParsedLine | undefined {
 	return melody.length ? melody[lineIndex % melody.length] : undefined;
-}
-
-export interface FitIssue {
-	section: string;
-	line: number;
-	syllables: number;
-	notes: number;
-}
-
-/** Lines whose syllable count differs from their melody's note slots. */
-export function fitIssues(lyrics: Lyrics, music: Music): FitIssue[] {
-	const r = findRaga(music.raga);
-	const out: FitIssue[] = [];
-	const check = (section: string, lines: string[], melody: ParsedLine[]) => {
-		lines.forEach((l, i) => {
-			const m = melodyFor(melody, i);
-			if (!m) return;
-			const s = lineSyllables(l).length;
-			if (s !== m.slots) out.push({ section, line: i + 1, syllables: s, notes: m.slots });
-		});
-	};
-	const pal = parseMelody(music.pallavi, r);
-	if (lyrics.pallavi && pal.length) check('pallavi', textLines(lyrics.pallavi), pal);
-	const st = parseMelody(music.stanza, r);
-	lyrics.stanzas.forEach((s, i) => check(`stanza:${i + 1}`, textLines(s), st));
-	return out;
 }
 
 /** Hz of Sa for a sruti name, kept in a range most voices sing (≈196–370 Hz). */

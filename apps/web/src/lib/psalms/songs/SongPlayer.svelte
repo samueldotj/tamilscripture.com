@@ -4,7 +4,8 @@
 	// back after each stanza. It reports the note being sung through `place`.
 	import { onDestroy } from 'svelte';
 	import { SargamPlayer, type PlaySection } from './player';
-	import { findRaga, findTala, melodyFor, parseMelody, saHz, textLines, type Lyrics, type Music } from './sargam';
+	import { findRaga, findTala, melodyFor, textLines, type Lyrics, type Music } from './sargam';
+	import { isWestern, parseMusic } from './notation';
 
 	let {
 		lyrics,
@@ -24,14 +25,16 @@
 	let repeatPallavi = $state(true);
 	let sections: PlaySection[] = [];
 
+	const western = $derived(isWestern(music));
 	const raga = $derived(findRaga(music.raga));
 	const tala = $derived(findTala(music.tala));
 	const tempo = $derived(Math.round((music.tempo ?? 72) * rate));
 	const hasPallavi = $derived(!!lyrics.pallavi?.trim() && (music.pallavi?.length ?? 0) > 0);
 
 	function build(): PlaySection[] {
-		const pal = parseMelody(music.pallavi, raga);
-		const st = parseMelody(music.stanza, raga);
+		const pm = parseMusic(music);
+		const pal = pm.pallavi;
+		const st = pm.stanza;
 		const linesOf = (text: string, m: typeof st) =>
 			textLines(text).map((_, i) => melodyFor(m, i)).filter((x) => !!x);
 		const out: PlaySection[] = [];
@@ -63,10 +66,11 @@
 		}
 		sections = build();
 		Object.assign(player.opts, {
-			saHz: saHz(music.sruti),
+			saHz: parseMusic(music).baseHz,
 			tempo,
-			speed: music.speed ?? 2,
-			drone
+			speed: parseMusic(music).perBeat,
+			// A drone on Sa belongs to sargam; western songs play the melody alone.
+			drone: drone && !western
 		});
 		playing = true;
 		try {
@@ -90,6 +94,10 @@
 
 <div class="player">
 	<dl class="facts" lang={ta ? 'ta' : 'en'}>
+		{#if western}
+		<div><dt>{ta ? 'சுருதி' : 'Key'}</dt><dd>{music.key ?? 'C'}</dd></div>
+		<div><dt>{ta ? 'தாளக் குறி' : 'Time'}</dt><dd>{music.meter ?? '4/4'}</dd></div>
+		{:else}
 		<div><dt>{ta ? 'ராகம்' : 'Raga'}</dt><dd>{raga ? (ta ? raga.ta : raga.en) : music.raga}</dd></div>
 		<div><dt>{ta ? 'தாளம்' : 'Tala'}</dt><dd>{tala ? (ta ? tala.ta : tala.en) : music.tala}</dd></div>
 		<div><dt>{ta ? 'சுருதி' : 'Sruti'}</dt><dd>{music.sruti ?? 'C'}</dd></div>
@@ -98,6 +106,7 @@
 		{/if}
 		{#if music.avarohanam || raga?.avarohanam}
 			<div class="wide"><dt>{ta ? 'அவரோகணம்' : 'Avarohanam'}</dt><dd lang="ta">{music.avarohanam || raga?.avarohanam}</dd></div>
+		{/if}
 		{/if}
 	</dl>
 	<div class="controls">
@@ -110,7 +119,7 @@
 			{/each}
 		</div>
 		<span class="tempo">♩ = {tempo}</span>
-		<label class="opt"><input type="checkbox" bind:checked={drone} /> <span lang={ta ? 'ta' : 'en'}>{ta ? 'சுருதிப் பெட்டி' : 'Drone'}</span></label>
+		{#if !western}<label class="opt"><input type="checkbox" bind:checked={drone} /> <span lang={ta ? 'ta' : 'en'}>{ta ? 'சுருதிப் பெட்டி' : 'Drone'}</span></label>{/if}
 		{#if hasPallavi}
 			<label class="opt"><input type="checkbox" bind:checked={repeatPallavi} /> <span lang={ta ? 'ta' : 'en'}>{ta ? 'ஒவ்வொரு சரணத்துக்கும் பின் பல்லவி' : 'Pallavi after each stanza'}</span></label>
 		{/if}

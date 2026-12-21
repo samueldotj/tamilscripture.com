@@ -1,14 +1,13 @@
 <script lang="ts">
 	// A Tamil psalm song on the page (docs/feature_psalm_songs.md §5): the pallavi and
-	// the stanzas, each lyric line with its swaras above and the sung syllables under
-	// the notes. Without music it is the lyrics alone. The workshop passes `after`
+	// the stanzas, each lyric line with its melody: swaras above the sung syllables for
+	// sargam, or a staff with the syllables under it for western notation
+	// (StaffLine, loaded only then). Without music it is the lyrics alone. The workshop passes `after`
 	// to put a comment thread under each block; the player passes `place` to light
 	// the note being sung.
 	import type { Snippet } from 'svelte';
-	import {
-		findRaga, lineSyllables, melodyFor, parseMelody, textLines, underlay,
-		type Lyrics, type Music, type ParsedLine
-	} from './sargam';
+	import { lineSyllables, melodyFor, textLines, underlay, type Lyrics, type Music, type ParsedLine } from './sargam';
+	import { parseMusic } from './notation';
 
 	let {
 		lyrics,
@@ -28,20 +27,19 @@
 		after?: Snippet<[string]>;
 	} = $props();
 
-	const raga = $derived(findRaga(music?.raga));
-	const pal = $derived(music ? parseMelody(music.pallavi, raga) : []);
-	const st = $derived(music ? parseMelody(music.stanza, raga) : []);
+	const pm = $derived(music ? parseMusic(music) : null);
+	const western = $derived(!!pm?.western);
 
 	const blocks = $derived([
-		...(lyrics.pallavi?.trim() ? [{ id: 'pallavi', name: ta ? 'பல்லவி' : 'Pallavi', lines: textLines(lyrics.pallavi), melody: pal }] : []),
-		...lyrics.stanzas.map((s, i) => ({ id: `stanza:${i + 1}`, name: ta ? `சரணம் ${i + 1}` : `Stanza ${i + 1}`, lines: textLines(s), melody: st }))
+		...(lyrics.pallavi?.trim() ? [{ id: 'pallavi', name: ta ? 'பல்லவி' : 'Pallavi', lines: textLines(lyrics.pallavi), melody: pm?.pallavi ?? [], src: pm?.pallaviSrc ?? [] }] : []),
+		...lyrics.stanzas.map((s, i) => ({ id: `stanza:${i + 1}`, name: ta ? `சரணம் ${i + 1}` : `Stanza ${i + 1}`, lines: textLines(s), melody: pm?.stanza ?? [], src: pm?.stanzaSrc ?? [] }))
 	]);
 
-	function rows(line: string, m: ParsedLine | undefined) {
+	function rows(line: string, m: ParsedLine | undefined, src: string | undefined) {
 		if (!m) return null;
 		const syl = lineSyllables(line);
 		const under = underlay(m, syl);
-		return { cells: m.cells, under, fit: syl.length === m.slots, syl: syl.length, slots: m.slots, errors: m.errors };
+		return { line: m, src: src ?? '', syllables: syl, cells: m.cells, under, fit: syl.length === m.slots, syl: syl.length, slots: m.slots, errors: m.errors };
 	}
 </script>
 
@@ -50,9 +48,21 @@
 		<section class="block" class:pallavi={b.id === 'pallavi'} data-block={b.id}>
 			<h4 lang={ta ? 'ta' : 'en'}>{b.name}</h4>
 			{#each b.lines as line, li (li)}
-				{@const r = rows(line, melodyFor(b.melody, li))}
+				{@const r = rows(line, melodyFor(b.melody, li), b.src.length ? b.src[li % b.src.length] : undefined)}
 				{@const sung = place?.block === b.id && place?.line === li}
-				{#if r}
+				{#if r && western}
+					<div class="row" class:sung>
+						{#await import('./StaffLine.svelte') then { default: StaffLine }}
+							<StaffLine notes={r.src} line={r.line} syllables={r.syllables} keySig={music?.key ?? 'C'} meter={music?.meter ?? '4/4'} showMeter={li === 0} active={sung ? place!.cell : null} />
+						{/await}
+						{#if showFit && (!r.fit || r.errors.length)}
+							<p class="fit" lang={ta ? 'ta' : 'en'}>
+								{#if r.errors.length}{r.errors.join(' · ')}{/if}
+								{#if !r.fit}{ta ? `${r.syl} அசைகள் · ${r.slots} குறிப்புகள்` : `${r.syl} syllables · ${r.slots} notes`}{/if}
+							</p>
+						{/if}
+					</div>
+				{:else if r}
 					<div class="row" class:sung>
 						<div class="cells">
 							{#each r.cells as c, ci (ci)}
