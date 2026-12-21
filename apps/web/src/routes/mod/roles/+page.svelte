@@ -4,6 +4,7 @@
 	import { onMount, getContext } from 'svelte';
 	import { listStaff, setRole, setRoleByEmail, type Role, type StaffMember } from '$lib/community/repo';
 	import { settings } from '$lib/settings/store.svelte';
+	import SongRoles from '$lib/psalms/songs/SongRoles.svelte';
 
 	const ta = $derived(settings.value.uiLang === 'ta');
 	const roleBox = getContext<{ readonly value: Role | null }>('mod-role');
@@ -68,6 +69,7 @@
 			</tbody>
 		</table>
 	{/if}
+	<SongRoles {ta} />
 {/if}
 
 <style>

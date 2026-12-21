@@ -3,10 +3,26 @@
 	// the psalm in the 1650 Scottish Psalter. A switch picks the version (C.M. or L.M., or
 	// the part of Psalm 119), chips pick its tune, and the tune plays every stanza on
 	// organ while the line being sung is lit; the first stanza opens out into all of them.
+	// Published Tamil songs from the song workshop (docs/feature_psalm_songs.md §7)
+	// come under a தமிழ் chip, chosen by default when the interface is Tamil.
 	import TuneBlock from './TuneBlock.svelte';
 	import type { PsalmCard } from './types';
+	import { publishedSongs, type PublishedSong } from './songs/repo';
+	import { session } from '$lib/supabase/session.svelte';
 
 	let { card, ta }: { card: PsalmCard; ta: boolean } = $props();
+
+	let songs = $state<PublishedSong[]>([]);
+	let lang = $state<'en' | 'ta' | null>(null);
+	$effect(() => {
+		const n = card.n;
+		songs = [];
+		lang = null;
+		publishedSongs(n).then((s) => {
+			if (card.n === n) songs = s;
+		});
+	});
+	const tamil = $derived(songs.length > 0 && (lang ?? (ta ? 'ta' : 'en')) === 'ta');
 
 	let vi = $state(0);
 	let ti = $state(0);
@@ -38,8 +54,14 @@
 
 <section class="sing" aria-labelledby="sing-title">
 	<div class="head">
-		<h3 id="sing-title"><span lang={ta ? 'ta' : 'en'}>{ta ? 'பாடுங்கள்' : 'Sing this psalm'}</span><span class="sub">{ta ? 'Sing this psalm' : 'பாடுங்கள்'} · Scottish Psalter, 1650</span></h3>
-		{#if many}
+		<h3 id="sing-title"><span lang={ta ? 'ta' : 'en'}>{ta ? 'பாடுங்கள்' : 'Sing this psalm'}</span><span class="sub">{ta ? 'Sing this psalm' : 'பாடுங்கள்'} · {tamil ? (ta ? 'தமிழ்ப் பாடல்' : 'Tamil song') : 'Scottish Psalter, 1650'}</span></h3>
+		{#if songs.length}
+			<div class="versions" role="group" aria-label={ta ? 'மொழி' : 'Language'}>
+				<button type="button" class:on={!tamil} aria-pressed={!tamil} onclick={() => (lang = 'en')}>English</button>
+				<button type="button" class:on={tamil} aria-pressed={tamil} onclick={() => (lang = 'ta')} lang="ta">தமிழ்</button>
+			</div>
+		{/if}
+		{#if many && !tamil}
 			<div class="versions" class:parts role="group" aria-label={parts ? (ta ? 'பகுதி' : 'Part') : ta ? 'பதிப்பு' : 'Version'}>
 				{#if parts}<span class="lbl">{ta ? 'பகுதி' : 'Part'}</span>{/if}
 				{#each card.metrical as x, i (x.key)}
@@ -49,6 +71,11 @@
 		{/if}
 	</div>
 
+	{#if tamil}
+		{#await import('./songs/TamilSongs.svelte') then { default: TamilSongs }}
+			<TamilSongs {songs} {ta} />
+		{/await}
+	{:else}
 	<div class="body">
 		<div class="music">
 			{#if tune}
@@ -90,6 +117,10 @@
 			{/if}
 		</div>
 	</div>
+	{/if}
+	{#if session.signedIn}
+		<p class="note workshop"><a href="/psalms/workshop" lang={ta ? 'ta' : 'en'}>{ta ? 'தமிழ்ச் சங்கீதப் பாடல் பட்டறை' : 'Tamil psalm song workshop'} ›</a></p>
+	{/if}
 </section>
 
 <style>
@@ -107,6 +138,8 @@
 	.body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.4rem; align-items: start; }
 	.music { display: flex; flex-direction: column; gap: 0.7rem; }
 	.note { margin: 0; font-size: 0.8rem; color: var(--muted); }
+	.workshop a { color: var(--muted); }
+	.workshop a[lang='ta'] { font-family: var(--tamil); }
 	.words { font-size: 1.02rem; line-height: 1.6; color: var(--ink-en); }
 	.argument { margin: 0 0 0.6rem; font-style: italic; font-size: 0.9rem; color: var(--muted); }
 	.stanza { margin: 0 0 0.9rem; }

@@ -278,6 +278,8 @@ Both platforms play the pre-rendered MP3: an `Audio` element on the web, `MediaP
 
 Plan, 11 Oct 2026. The goal is "Sing this psalm" in Tamil: Tamil words that can be sung, with the notes, organ and words under the notes the English setting already has.
 
+**Update, 21 Dec 2026.** The work on new Tamil songs (T5) is now built as the song workshop, `feature_psalm_songs.md`. Poets write Tamil songs and composers set them in typed sargam. Reviewers review them in stages, and a moderator publishes them to "Sing this psalm" under a தமிழ் chip. The public-domain re-keying (T1–T4, T6) below is unchanged and still to do.
+
 ### What exists (research, 11 Oct 2026)
 
 | Source | What it is | Rights | Digital copy |
