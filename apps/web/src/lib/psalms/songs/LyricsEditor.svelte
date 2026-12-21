@@ -49,6 +49,10 @@
 			? 'ஒவ்வொரு வரியையும் தனி வரியாக எழுதுங்கள். வலப்பக்க எண்கள் பாடும்போது வரும் அசைகள்; ஒரே மெட்டுக்கான வரிகள் சமமாக இருக்க வேண்டும்.'
 			: 'Write each sung line on its own line. The numbers are the syllables as sung; lines sung to the same tune should match.'}
 	</p>
+	<p class="hint" lang={ta ? 'ta' : 'en'}>
+		{ta ? 'ஒரு சொல் தானாகப் பிரிவது சரியில்லை எனில், அசைகளுக்கு இடையே இடைவெளி இல்லாத சிறு கோடு இடுங்கள்: ' : 'If a word is split wrongly, mark its syllables with hyphens, no spaces: '}<code lang="ta">இயே-சு</code>, <code lang="ta">ஸ்தோத்-தி-ரம்</code>.
+		{ta ? 'அப்போது ஒவ்வொரு பகுதியும் ஒரு ஸ்வரத்தில் பாடப்படும். கோடுகள் படிப்பவருக்குத் தெரியாது; இடைவெளியுடன் வரும் கோடு (“ - ”) நிறுத்தக்குறியாகவே இருக்கும்.' : 'Each piece is then sung on one note. Readers do not see the hyphens; a dash with spaces around it (“ - ”) stays punctuation.'}
+	</p>
 	<label class="blk">
 		<span lang={ta ? 'ta' : 'en'}>{ta ? 'பல்லவி (விருப்பம்)' : 'Pallavi (refrain, optional)'}</span>
 		<div class="field">

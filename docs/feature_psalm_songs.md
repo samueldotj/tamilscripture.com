@@ -13,10 +13,10 @@ A poet writes Tamil lyrics for a psalm while a composer sets them to music and r
 
 | Question | Decision |
 |---|---|
-| Stages | Draft → Final review → Published. Until 23 Dec 2026 there were four stages before publishing (Lyrics → Theology → Music → Final); the migration `20261223100000_psalm_songs_two_stages.sql` moved songs in the first three to the draft and songs in Final to the review. |
+| Stages | Draft → Final review → Published. Until 21 Dec 2026 there were four stages before publishing (Lyrics → Theology → Music → Final); the migration `20261223100000_psalm_songs_two_stages.sql` moved songs in the first three to the draft and songs in Final to the review. |
 | Roles | Site-wide song roles (poet, composer, reviewer), given by moderators. They are separate from the dictionary's reviewer role. A site moderator holds every song role. |
 | Who sees drafts | Any signed-in user reads the workshop and comments. Anonymous readers see only published songs. |
-| Music | The composer chooses per song: typed Carnatic sargam (swaras, with raga, tala, sruti and tempo), or western notation (ABC note text, with key, time signature and tempo), drawn as staff notation. A song is in one notation, not both. There is no audio file. Western notation was added on 22 Dec 2026. |
+| Music | The composer chooses per song: typed Carnatic sargam (swaras, with raga, tala, sruti and tempo), or western notation (ABC note text, with key, time signature and tempo), drawn as staff notation. A song is in one notation, not both. There is no audio file. Western notation was added on 21 Dec 2026. |
 | Melody scope | One melody for the pallavi and one for the stanzas. Every stanza is sung to the stanza melody. |
 | Approval | One approval, at the end. The song's poet or composer, or a reviewer, sends the draft to the final review. A moderator approves it there, which publishes it. Theology is reviewed in the draft by reviewers; there is no separate theologian role. |
 | Fixes in review | The poet and composer can still save small fixes in the final review. Larger changes go back to the draft. |
@@ -90,11 +90,11 @@ People appear by their display name only (`psalm_song_name`). Emails are shown o
 
 A unit is one swara's time, and `speed` units make a beat. When a stanza has more lines than the melody, the melody repeats.
 
-**Syllables.** A Tamil letter with its vowel sign is one syllable. A consonant with pulli (or ஃ) closes the syllable before it. Paamaalai's overrides are applied: இயேசு and கிறிஸ்து are two syllables each, திரியேக is three. Each syllable is written under a note that starts a syllable. Holds, rests and the later notes of a melisma get no syllable. A line whose syllable count differs from its note count is marked in the workshop, so the poet and composer can fix one or the other.
+**Syllables.** A Tamil letter with its vowel sign is one syllable. A consonant with pulli (or ஃ) closes the syllable before it. Paamaalai's overrides are applied: இயேசு and கிறிஸ்து are two syllables each, திரியேக is three. The poet can mark a word's syllables with hyphens (`இயே-சு`, `ஸ்தோத்-தி-ரம்`, added 21 Dec 2026): a hyphen with a letter on both sides is a mark, the pieces are then the word's syllables exactly as written, and the automatic rule is not used for that word. Readers never see the marks (`readText`); a dash with a space beside it is punctuation, and a word with no letter in it is not sung. Each syllable is written under a note that starts a syllable. Holds, rests and the later notes of a melisma get no syllable. A line whose syllable count differs from its note count is marked in the workshop, so the poet and composer can fix one or the other.
 
 ### Western notation
 
-A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m`; 21 offered) and a `meter` (`4/4`, `3/4`, `6/8` and others). Its melody lines are ABC note text, parsed by `western.ts`. A body without `notation` is sargam, as every body saved before 22 Dec 2026 was. The migration `20261222100000_psalm_songs_western.sql` replaces `psalm_song_check_music`: western bodies need a valid key and time signature, and their lines may not contain ABC header or directive lines (`K:D`, `%%scale`), which would change the whole tune. Its tests are `psalm_songs_western.test.sql`.
+A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m`; 21 offered) and a `meter` (`4/4`, `3/4`, `6/8` and others). Its melody lines are ABC note text, parsed by `western.ts`. A body without `notation` is sargam, as every body saved before western notation was added (21 Dec 2026) was. The migration `20261222100000_psalm_songs_western.sql` replaces `psalm_song_check_music`: western bodies need a valid key and time signature, and their lines may not contain ABC header or directive lines (`K:D`, `%%scale`), which would change the whole tune. Its tests are `psalm_songs_western.test.sql`.
 
 | Typed | Means |
 |---|---|

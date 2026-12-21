@@ -14,7 +14,7 @@ export type SongRole = 'poet' | 'composer' | 'reviewer' | 'moderator';
 
 export const STAGES: Stage[] = ['draft', 'review', 'published'];
 /** Names of the stages, and of the four older ones that history and comments
- * written before 23 Dec 2026 still carry. */
+ * written before the change to two stages (21 Dec 2026) still carry. */
 export const STAGE_NAMES: Record<string, { en: string; ta: string }> = {
 	draft: { en: 'Draft', ta: 'வரைவு' },
 	review: { en: 'Final review', ta: 'இறுதி மதிப்பாய்வு' },

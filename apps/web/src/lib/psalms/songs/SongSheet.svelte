@@ -6,7 +6,7 @@
 	// to put a comment thread under each block; the player passes `place` to light
 	// the note being sung.
 	import type { Snippet } from 'svelte';
-	import { lineSyllables, melodyFor, textLines, underlay, type Lyrics, type Music, type ParsedLine } from './sargam';
+	import { lineSyllables, melodyFor, readText, textLines, underlay, type Lyrics, type Music, type ParsedLine } from './sargam';
 	import { parseMusic } from './notation';
 
 	let {
@@ -86,7 +86,7 @@
 						{/if}
 					</div>
 				{:else}
-					<p class="text" lang="ta">{line}</p>
+					<p class="text" lang="ta">{readText(line)}</p>
 				{/if}
 			{/each}
 			{#if after}{@render after(b.id)}{/if}

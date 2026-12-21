@@ -243,9 +243,30 @@ const isMark = (c: number) => (c >= 0x0bbe && c <= 0x0bcd) || c === 0x0bd7;
 const isTamil = (c: number) => c >= 0x0b80 && c <= 0x0bff;
 const PULLI = '\u0bcd';
 
+/** A hyphen between two letters of a word is the poet's syllable mark
+ *  ("இயே-சு"): the pieces are then the word's syllables, as written. */
+const MARK = /(?<=\S)-(?=\S)/;
+
+/** A line as read: the poet's syllable marks taken out ("இயே-சு" → "இயேசு").
+ *  A dash with a space on either side is punctuation and stays. */
+export const readText = (line: string) => line.replace(/(?<=\S)-(?=\S)/g, '');
+
 /** A Tamil word as sung: a letter with its vowel sign is a syllable, and a
- *  consonant with pulli (or ஃ) closes the syllable before it. */
+ *  consonant with pulli (or ஃ) closes the syllable before it. The poet can mark
+ *  the syllables of a word with hyphens instead (MARK); a word with no letter
+ *  in it (a dash, a stray mark) is not sung. */
 export function wordSyllables(word: string): string[] {
+	if (!/[\p{L}\p{N}]/u.test(word)) return [];
+	if (MARK.test(word)) {
+		const parts = word.split(MARK).filter((x) => x);
+		// A piece with no letter ("கர்த்தர்-!") belongs with the piece before it.
+		const out: string[] = [];
+		for (const x of parts) {
+			if (out.length && !/[\p{L}\p{N}]/u.test(x)) out[out.length - 1] += x;
+			else out.push(x);
+		}
+		return out;
+	}
 	const bare = word.replace(/[^\u0b80-\u0bff]/g, '');
 	if (OVERRIDES[bare]) {
 		const parts = [...OVERRIDES[bare]];
