@@ -1,6 +1,7 @@
 <script lang="ts">
-	// "Suggest a correction" for one Tamil name or article paragraph. Renders
-	// nothing until the client knows whether a session exists, so cached pages
+	// "Suggest a correction" for one Tamil name, gloss, or article or commentary
+	// paragraph. Renders nothing until the client knows whether a session
+	// exists, so cached pages
 	// are identical for every reader; signed-out readers get a sign-in link.
 	import { page } from '$app/state';
 	import { session } from '$lib/supabase/session.svelte';
@@ -16,13 +17,13 @@
 		lang,
 		compact = false
 	}: {
-		/** `name:Damascus` or `article:eastons/damascus#p1-…` */
+		/** `name:Damascus`, `article:eastons/damascus#p1-…` or `commentary:calvin/JHN.3.16#p2-…` */
 		target?: string;
 		/** the Tamil text the reader sees now ('' when none yet) */
 		current?: string;
 		/** English source shown beside the field, for article paragraphs */
 		source?: string;
-		/** Several things to correct (an article's paragraphs): the reader picks
+		/** Several things to correct (an article's or a commentary unit's paragraphs): the reader picks
 		 *  one in the form, so the page needs one control rather than one each. */
 		choices?: Choice[];
 		lang: 'ta' | 'en';

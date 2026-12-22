@@ -229,7 +229,7 @@ Still open:
 
 1. Produce Tamil drafts outside the repository in the §5 shape once the English articles are emitted (task 7.4).
 2. Appoint the first moderator in the database: `update public.profiles set role = 'moderator' where user_id = '<uuid>';` (moderators cannot create moderators). Nothing in the review queue or the traffic report can be seen until this is done.
-3. Vercel environment variable `GITHUB_DISPATCH_TOKEN`, entered by the owner and never handled in chat: a fine-grained personal access token for this repository with **Contents: read and write** (GitHub requires it for repository_dispatch; Metadata read-only is added automatically), used only by `/api/mod/publish`. Without it the "Publish now" button answers 503 and accepted corrections still reach the site through the scheduled export. Optional `GITHUB_REPO` if the repository moves.
+3. Vercel environment variable `GITHUB_DISPATCH_TOKEN`, entered by the owner and never handled in chat: a fine-grained personal access token for this repository with **Contents: read and write** (GitHub requires it for repository_dispatch; Metadata read-only is added automatically), used only by `/api/mod/publish`. Without it the "Publish now" button answers 503 and accepted corrections still reach the site through the scheduled export. Optional `GITHUB_REPO` if the repository moves. Give the token bible-commentaries too, with the same permission, so the button also starts the commentary export there (feature_commentary.md §4; optional `GITHUB_COMMENTARY_REPO`); without it that export waits for its 12-hourly run.
 
 Done:
 

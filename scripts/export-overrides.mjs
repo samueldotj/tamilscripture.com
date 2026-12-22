@@ -8,6 +8,10 @@
 //   overrides/names.toml                       [Name.VERSION] forms = ["…"]
 //   overrides/articles/{source}/{slug}.toml    [[paragraphs]] id/text
 //   overrides/lexicon.toml                     [H0430G] ta = "…" (Tamil glosses, concordance C5)
+//
+// Commentary corrections (`commentary:` targets) are not written here, nor
+// marked exported: bible-commentaries exports them itself
+// (tools/export_corrections.py there; docs/feature_commentary.md §4).
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -36,6 +40,7 @@ const names = new Map(); // name_en → row
 const articles = new Map(); // article id → rows
 const glosses = new Map(); // Strong's number → row
 let skipped = 0;
+let commentary = 0;
 for (const r of rows) {
 	if (r.target.startsWith('name:')) {
 		const m = /^name:([^:]+)$/.exec(r.target);
@@ -50,6 +55,8 @@ for (const r of rows) {
 		const m = /^gloss:([HG][0-9]{4}[A-Za-z]?)$/.exec(r.target);
 		if (!m) { skipped++; continue; }
 		glosses.set(m[1], r);
+	} else if (r.target.startsWith('commentary:')) {
+		commentary++;
 	} else {
 		skipped++;
 	}
@@ -88,8 +95,8 @@ for (const id of [...articles.keys()].sort()) {
 	await writeFile(path.join(root, 'articles', source, `${slug}.toml`), t);
 }
 
-// Mark everything exported.
-const mark = await fetch(`${url}/rest/v1/entity_accepted?exported_at=is.null`, {
+// Mark everything exported but the commentary corrections.
+const mark = await fetch(`${url}/rest/v1/entity_accepted?exported_at=is.null&target=not.like.commentary:*`, {
 	method: 'PATCH',
 	headers: { ...headers, prefer: 'return=minimal' },
 	body: JSON.stringify({ exported_at: new Date().toISOString() })
@@ -100,4 +107,4 @@ if (!mark.ok) {
 }
 
 const files = (await readdir(root, { recursive: true })).filter((f) => f.endsWith('.toml')).length;
-console.log(`exported ${rows.length} accepted corrections (${names.size} names, ${articles.size} articles, ${glosses.size} glosses, ${skipped} skipped) into ${files} files under ${root}`);
+console.log(`exported ${rows.length} accepted corrections (${names.size} names, ${articles.size} articles, ${glosses.size} glosses, ${commentary} commentary left to bible-commentaries, ${skipped} skipped) into ${files} files under ${root}`);

@@ -1,8 +1,10 @@
 <script lang="ts">
 	// The provenance strip under a comment (design 15): the commentator, when and
 	// where they lived (else the commentary's year), whether the text shown is the
-	// English original or a Tamil draft, and the licence it is used under.
+	// English original or a Tamil draft, the licence it is used under, and the
+	// control to suggest a correction.
 	import Provenance from '$lib/community/Provenance.svelte';
+	import CommentarySuggest from './CommentarySuggest.svelte';
 	import { lifeLine, type CommentarySource, type CommentaryUnit } from './load';
 
 	let { source, unit = null, lang }: { source: CommentarySource; unit?: CommentaryUnit | null; lang: 'ta' | 'en' } = $props();
@@ -25,6 +27,7 @@
 			{/if}
 		</span>
 	</div>
+	{#if unit?.paragraphs.length}<CommentarySuggest {unit} {lang} />{/if}
 	<p class="attr">{source.attribution}. {source.licence}.</p>
 </div>
 

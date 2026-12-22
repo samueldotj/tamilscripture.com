@@ -21,6 +21,7 @@
 		const p = parseTarget(t);
 		if (p.kind === 'name') return p.name_en;
 		if (p.kind === 'article') return `${p.article} · ${p.paragraph.split('-')[0]}`;
+		if (p.kind === 'commentary') return `${p.source}/${p.unit} · ${p.paragraph.split('-')[0]}`;
 		return t;
 	}
 	function when(d: string | null) {

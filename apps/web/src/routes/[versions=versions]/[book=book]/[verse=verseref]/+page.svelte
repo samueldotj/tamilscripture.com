@@ -2,6 +2,7 @@
 	import { bookNameIn, chapterUrl, commentaryUrl, DEFAULT_VERSION, findVersion, verseUrl } from '$lib/content/manifest';
 	import { settings } from '$lib/settings/store.svelte';
 	import CommentaryText from '$lib/commentary/CommentaryText.svelte';
+	import CommentarySuggest from '$lib/commentary/CommentarySuggest.svelte';
 	import { lifeLine, unitLabel } from '$lib/commentary/load';
 	import ShareImage from '$lib/reader/ShareImage.svelte';
 
@@ -122,6 +123,7 @@
 					</header>
 					{#if c.unit.title && !c.partOf}<div class="title" lang={ta && c.unit.title_ta ? 'ta' : 'en'}>{ta && c.unit.title_ta ? c.unit.title_ta : c.unit.title}</div>{/if}
 					<CommentaryText unit={c.unit} lang={ta ? 'ta' : 'en'} {versionPath} />
+					<CommentarySuggest unit={c.unit} lang={ta ? 'ta' : 'en'} badge />
 					{#if c.partOf}
 						<a class="whole" href={sectionHref(c.partOf)} lang={ta ? 'ta' : 'en'}>
 							{ta ? `${b.name_ta} ${data.chapter}:${c.partOf[0]}${c.partOf[1] < 999 ? `–${c.partOf[1]}` : ''} பகுதியின் முழு விளக்கம்` : `The whole section on ${b.name_en} ${data.chapter}:${c.partOf[0]}${c.partOf[1] < 999 ? `–${c.partOf[1]}` : ''}`} <span aria-hidden="true">→</span>

@@ -24,6 +24,7 @@ built 27 Sep 2026, waiting for the CDN.
 - `lib/commentary/load.ts`: types, CDN loaders, and unit/verse helpers.
 - `lib/commentary/CommentaryText.svelte`: a unit's paragraphs. Anchors are bold; verse numbers and note labels are shown; footnotes; for the Fathers, the author before each quotation and the work after it; references are links.
 - `lib/commentary/CommentaryPane.svelte` (15B), `CommentaryInline.svelte` (15C), `CommentaryFoot.svelte` (provenance strip), `views.ts` (the lazy chunk).
+- `lib/commentary/CommentarySuggest.svelte`: the correction control for one unit (section 4).
 - `lib/reader/ChapterPage.svelte`: loading, placing inline comments after the paragraph that ends their verses, the toolbar chip, and the panel tab. `Chapter.svelte` takes an `after` snippet; `ContextPanel.svelte` has a `commentary` tab; `SettingsPanel.svelte` has the commentary card.
 
 ## 3. The verse page: commentary for search engines
@@ -38,7 +39,39 @@ The commentary is fetched in `+page.server.ts` (`lib/commentary/verse.ts`). A fe
 
 The reader's verse URLs (`/irvtam/john/3/16`) name the verse page as their canonical, and only the verse pages are in `sitemap-verses.xml`. Links point at it: the reader's verse numbers are links to it (a plain click still selects the verse), scripture references in commentaries, the dictionary, people, Strong's and notes go to it, and each verse page links the verse before and after, across chapters and books. The reader's cross-reference lists still open the reader. ISR pages never expire, so a verse page already rendered keeps the commentary it was rendered with until the next deploy.
 
-## 4. Local development
+## 4. Corrections
+
+Readers correct the Tamil drafts through the community review the dictionary uses
+([feature_dictionary.md](feature_dictionary.md) §6), added 23 Oct 2026 so the Calvin drafts could be
+published as they are and reviewed on the site.
+
+- **Target:** `commentary:{paragraph id}`, for example `commentary:calvin/JHN.3.16#p2-d3832fbe`. The
+  paragraph id carries the hash of its English, so a correction applies only while that English is
+  unchanged. Migration `20261108200000_commentary_corrections.sql` adds the kind to `check_correction`;
+  the tables, functions and RLS are the dictionary's. Text is Tamil, at most 4,000 characters (the
+  longest draft paragraph is under that).
+- **Control:** one "Suggest a correction" per unit (`CommentarySuggest.svelte`), its paragraphs as the
+  choices, with the English and the current Tamil, as on dictionary articles. It is in the provenance
+  strip (`CommentaryFoot`: the focus pane and the Psalms page, where a tab's paragraphs count as one
+  unit) and under each comment on the verse page, which also shows the draft or community badge. The
+  inline cards and the home card, which are previews, have none.
+- **Review:** `/mod` lists commentary suggestions with the dictionaries (the filter names them
+  "Commentary · calvin"), shows the English paragraph from the published chapter file, warns when the
+  live Tamil changed since the suggestion, and links to the verse's commentaries. Direct correction
+  takes a commentary paragraph id.
+- **Export:** bible-commentaries exports them itself, so the site never writes to that repository:
+  its workflow `export-corrections.yml` runs `tools/export_corrections.py` every 12 hours (and on
+  "Publish now", which `/api/mod/publish` dispatches to both repositories), reads the `commentary:` rows
+  of `entity_accepted` with that repository's own `SUPABASE_SERVICE_KEY` secret, writes
+  `overrides/{source}/{BOOK}/{ch}.json` (`intro.json` for a book's introduction), marks the rows
+  exported and commits with its own `GITHUB_TOKEN`. The site's `scripts/export-overrides.mjs` leaves
+  those rows alone, written or marked.
+- **Publish:** `tools/publish.py build` in bible-commentaries lays each correction over the draft and
+  marks the paragraph `ta_source: "community"` (`"owner"` for paragraphs marked `"owner": true` by hand,
+  which the export keeps). The text reaches the site when the owner runs `publish.py upload`; there is
+  no automatic upload yet.
+
+## 5. Local development
 
 ```bash
 python ../bible-commentaries/tools/publish.py build   # dist/commentary/{version}/
@@ -48,12 +81,18 @@ python ../bible-commentaries/tools/serve.py           # http://localhost:8790, w
 
 `.claude/launch.json` has `commentary-cdn` (the server above) and `web-5182`.
 
-## 5. Before it goes live
+## 6. Before it goes live
 
 - Upload (`publish.py upload`) to the R2 bucket, and set `PUBLIC_COMMENTARY_BASE` (or the default in `load.ts`) to its public URL.
 - A CORS rule on the bucket allowing GET from https://www.tamilscripture.com. Audio does not need one (`<audio>` does not use CORS); `fetch` does.
+- For corrections: deploy the migration (pushing main does), add the `SUPABASE_SERVICE_KEY` secret to bible-commentaries (the same value as here), and add
+  bible-commentaries to the repositories of the `GITHUB_DISPATCH_TOKEN` token (Contents: read and write)
+  so "Publish now" reaches it; until then those corrections go out with the 12-hourly run.
 - Known limit: inline comments follow the paragraph that ends their verses, so in a chapter with long paragraphs, verse-by-verse commentaries (Geneva, Poole, Trapp) stack several cards after one paragraph.
 
-## 6. To do
+## 7. To do
 
+- Upload accepted commentary corrections without the owner: `export-corrections.yml` in
+  bible-commentaries could run `publish.py upload` after a commit (it needs the R2 keys there and a
+  full checkout).
 - Structured data on the verse page: an `Article` (or `CreativeWork`) whose `about` is the verse, naming each commentator as author of their part, beside the BreadcrumbList it has now.

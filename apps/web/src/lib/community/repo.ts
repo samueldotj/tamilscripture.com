@@ -2,6 +2,7 @@
 // (feature_dictionary.md §6). Every call goes through PostgREST with the user's
 // JWT; the security-definer functions in the migration enforce the rules.
 import { sb } from '$lib/supabase/client';
+import { commentaryUrl, findBook } from '$lib/content/manifest';
 
 export type Role = 'reader' | 'reviewer' | 'moderator';
 export type SuggestionStatus = 'open' | 'accepted' | 'rejected';
@@ -67,6 +68,11 @@ export function articleTarget(paragraphId: string): string {
 	return `article:${paragraphId}`;
 }
 
+/** `commentary:calvin/JHN.3.16#p2-d3832fbe`: one paragraph of a commentary's Tamil draft */
+export function commentaryTarget(paragraphId: string): string {
+	return `commentary:${paragraphId}`;
+}
+
 /** Why a correction is being suggested (design 8A). The id is what goes into
  *  `reason`, so the queue can show it as a tag; a free note may follow after
  *  ": ". Reasons written before this existed are plain text and still read. */
@@ -98,6 +104,7 @@ export type ParsedTarget =
 	| { kind: 'name'; name_en: string; href: null }
 	| { kind: 'article'; article: string; paragraph: string; href: string }
 	| { kind: 'gloss'; strongs: string; href: string }
+	| { kind: 'commentary'; source: string; unit: string; paragraph: string; href: string | null }
 	| { kind: 'unknown'; href: null };
 
 export function parseTarget(t: string): ParsedTarget {
@@ -107,7 +114,18 @@ export function parseTarget(t: string): ParsedTarget {
 	if (a) return { kind: 'article', article: a[1], paragraph: a[2], href: `/dictionary/${a[1]}#${a[2]}` };
 	const g = /^gloss:([HG][0-9]{4}[A-Za-z]?)$/.exec(t);
 	if (g) return { kind: 'gloss', strongs: g[1], href: `/strongs/${g[1]}` };
+	const c = /^commentary:([a-z]+)\/([1-4A-Z]{3}(?:\.[0-9]+(?:\.[0-9]+(?:-[0-9]+)?)?)?)#(p[0-9]+-[0-9a-f]{8})$/.exec(t);
+	if (c) return { kind: 'commentary', source: c[1], unit: c[2], paragraph: c[3], href: commentaryHref(c[2]) };
 	return { kind: 'unknown', href: null };
+}
+
+/** Where a commentary unit is read: a verse's commentaries, else the chapter (introductions). */
+function commentaryHref(unit: string): string | null {
+	const [code, ch, verses] = unit.split('.');
+	const book = findBook(code);
+	if (!book) return null;
+	if (verses) return commentaryUrl(book, Number(ch), verses);
+	return `/${book.slug}/${ch ?? 1}`;
 }
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {

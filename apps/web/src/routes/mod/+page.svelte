@@ -6,11 +6,12 @@
 	// live at the bottom.
 	import RefText from '$lib/refs/RefText.svelte';
 	import { onMount, getContext } from 'svelte';
-	import { accept, correctDirectly, exportStatus, modCounts, modStats, parseTarget, publishNow, queue, reject, nameTarget, articleTarget, type ExportStatus, type ModCounts, type ModStats, type QueueItem, type Role, type SuggestionStatus, parseReason } from '$lib/community/repo';
+	import { accept, correctDirectly, exportStatus, modCounts, modStats, parseTarget, publishNow, queue, reject, nameTarget, articleTarget, commentaryTarget, type ExportStatus, type ModCounts, type ModStats, type QueueItem, type Role, type SuggestionStatus, parseReason } from '$lib/community/repo';
 	import { added, changed, diffWords, removed } from '$lib/community/diff';
 	import { SOURCES } from '$lib/entities/sources';
 	import { loadArticle } from '$lib/entities/load';
 	import type { Article } from '$lib/entities/types';
+	import { loadCommentaryChapter, type CommentaryParagraph } from '$lib/commentary/load';
 	import { settings } from '$lib/settings/store.svelte';
 
 	const ta = $derived(settings.value.uiLang === 'ta');
@@ -32,6 +33,7 @@
 	let oldestFirst = $state(true);
 	let publishMsg = $state('');
 	const articles = new Map<string, Promise<Article | null>>();
+	const commentaryChapters = new Map<string, Promise<CommentaryParagraph[] | null>>();
 
 	async function load() {
 		loading = true;
@@ -55,10 +57,13 @@
 		await load();
 	}
 
-	/** The dictionary a suggestion belongs to, for the filter; names have none. */
+	/** The dictionary or commentary a suggestion belongs to, for the filter; names have none. */
 	function dictOf(target: string) {
 		const p = parseTarget(target);
-		return p.kind === 'article' ? p.article.split('/')[0] : '';
+		return p.kind === 'article' ? p.article.split('/')[0] : p.kind === 'commentary' ? `commentary:${p.source}` : '';
+	}
+	function dictName(d: string) {
+		return d.startsWith('commentary:') ? `${ta ? 'விளக்கவுரை' : 'Commentary'} · ${d.slice(11)}` : (SOURCES[d]?.short ?? d);
 	}
 	/** The dictionaries actually present in the queue, so the filter offers only those. */
 	const dicts = $derived([...new Set(items.map((it) => dictOf(it.target)).filter(Boolean))].sort());
@@ -87,15 +92,24 @@
 		if (!articles.has(id)) articles.set(id, loadArticle(fetch, id).catch(() => null));
 		return articles.get(id)!;
 	}
+	/** A commentary paragraph as published now, from its chapter file (`JHN`: the book's introduction). */
+	async function commentaryParagraph(source: string, unit: string, paragraph: string) {
+		const [book, ch] = unit.split('.');
+		const key = `${source}/${book}/${ch ?? 0}`;
+		if (!commentaryChapters.has(key)) {
+			commentaryChapters.set(key, loadCommentaryChapter(fetch, source, book, Number(ch ?? 0)).then((c) => c?.units.flatMap((u) => u.paragraphs) ?? null).catch(() => null));
+		}
+		return (await commentaryChapters.get(key)!)?.find((x) => x.id === `${source}/${unit}#${paragraph}`) ?? null;
+	}
 	/** Group header: the entity part of the target. */
 	function groupKey(t: string) {
 		const p = parseTarget(t);
-		return p.kind === 'name' ? p.name_en : p.kind === 'article' ? p.article : p.kind === 'gloss' ? p.strongs : t;
+		return p.kind === 'name' ? p.name_en : p.kind === 'article' ? p.article : p.kind === 'gloss' ? p.strongs : p.kind === 'commentary' ? `${p.source}/${p.unit}` : t;
 	}
 	function label(t: string) {
 		const p = parseTarget(t);
 		if (p.kind === 'name') return ta ? 'பெயர்' : 'Name';
-		if (p.kind === 'article') return `${ta ? 'பத்தி' : 'Paragraph'} ${p.paragraph.split('-')[0].slice(1)}`;
+		if (p.kind === 'article' || p.kind === 'commentary') return `${ta ? 'பத்தி' : 'Paragraph'} ${p.paragraph.split('-')[0].slice(1)}`;
 		if (p.kind === 'gloss') return `${ta ? 'தமிழ்ப் பொருள்' : 'Tamil meaning'} · ${p.strongs}`;
 		return t;
 	}
@@ -126,7 +140,7 @@
 	}
 
 	// Direct correction.
-	let dKind = $state<'name' | 'article'>('name');
+	let dKind = $state<'name' | 'article' | 'commentary'>('name');
 	let dName = $state('');
 	let dParagraph = $state('');
 	let dText = $state('');
@@ -137,7 +151,7 @@
 		dMsg = '';
 		dErr = '';
 		try {
-			const target = dKind === 'name' ? nameTarget(dName.trim()) : articleTarget(dParagraph.trim());
+			const target = dKind === 'name' ? nameTarget(dName.trim()) : dKind === 'commentary' ? commentaryTarget(dParagraph.trim()) : articleTarget(dParagraph.trim());
 			await correctDirectly(target, '', dText);
 			dMsg = ta ? 'சேமிக்கப்பட்டது; அடுத்த ஏற்றுமதியில் வெளியிடப்படும்.' : 'Saved; it goes out with the next export.';
 			dName = ''; dParagraph = ''; dText = '';
@@ -183,10 +197,10 @@
 
 <div class="filters">
 	<label>
-		<span class="vh" lang={ta ? 'ta' : 'en'}>{ta ? 'அகராதி' : 'Dictionary'}</span>
+		<span class="vh" lang={ta ? 'ta' : 'en'}>{ta ? 'மூலம்' : 'Source'}</span>
 		<select bind:value={dict} lang={ta ? 'ta' : 'en'}>
-			<option value="all">{ta ? 'எல்லா அகராதிகள்' : 'All dictionaries'}</option>
-			{#each dicts as d (d)}<option value={d}>{SOURCES[d]?.short ?? d}</option>{/each}
+			<option value="all">{ta ? 'எல்லா மூலங்கள்' : 'All sources'}</option>
+			{#each dicts as d (d)}<option value={d}>{dictName(d)}</option>{/each}
 		</select>
 	</label>
 	<label>
@@ -217,7 +231,7 @@
 			{@const p = parseTarget(it.target)}
 			{#if i === 0 || groupKey(shown[i - 1].target) !== groupKey(it.target)}
 				<li class="group">
-					{#if p.kind === 'article'}<a href="/dictionary/{p.article}">{p.article}</a>{:else}{groupKey(it.target)}{/if}
+					{#if p.kind === 'article'}<a href="/dictionary/{p.article}">{p.article}</a>{:else if p.kind === 'commentary' && p.href}<a href={p.href}>{groupKey(it.target)}</a>{:else}{groupKey(it.target)}{/if}
 				</li>
 			{/if}
 			<li class="item">
@@ -237,6 +251,17 @@
 				{#if p.kind === 'article'}
 					{#await article(p.article) then a}
 						{@const para = a?.paragraphs.find((x) => x.id.endsWith('#' + p.paragraph))}
+						{#if !para}
+							<p class="stale" lang={ta ? 'ta' : 'en'}>{ta ? 'இந்தப் பத்தி மூலத்தில் இப்போது இல்லை (மறுபிரிவு).' : 'This paragraph no longer exists in the source (re-segmented).'}</p>
+						{:else}
+							<p class="src" lang="en"><RefText text={para.text} /></p>
+							{#if (para.ta ?? '') !== it.current_text}
+								<p class="stale" lang={ta ? 'ta' : 'en'}>{ta ? 'நிலுவை: தளத்தின் தற்போதைய உரை பரிந்துரை செய்யப்பட்டபோது இருந்ததிலிருந்து மாறியுள்ளது.' : 'Stale: the live text has changed since this was suggested.'}</p>
+							{/if}
+						{/if}
+					{/await}
+				{:else if p.kind === 'commentary'}
+					{#await commentaryParagraph(p.source, p.unit, p.paragraph) then para}
 						{#if !para}
 							<p class="stale" lang={ta ? 'ta' : 'en'}>{ta ? 'இந்தப் பத்தி மூலத்தில் இப்போது இல்லை (மறுபிரிவு).' : 'This paragraph no longer exists in the source (re-segmented).'}</p>
 						{:else}
@@ -271,7 +296,7 @@
 							<p class="cur sug" lang="ta">{#each added(d) as piece}<span class={piece.op === 'add' ? 'add' : ''}>{piece.text}</span>{/each}</p>
 						{/if}
 						<label class="k" for="t-{it.id}" lang={ta ? 'ta' : 'en'}>{ta ? 'வெளியிட வேண்டிய உரை (திருத்தலாம்)' : 'Text to publish (edit as needed)'}</label>
-						<textarea id="t-{it.id}" bind:value={drafts[it.id]} lang="ta" rows={p.kind === 'article' ? 5 : 1}></textarea>
+						<textarea id="t-{it.id}" bind:value={drafts[it.id]} lang="ta" rows={p.kind === 'article' || p.kind === 'commentary' ? 5 : 1}></textarea>
 						{#if drafts[it.id] !== it.suggested_text}<p class="edited" lang={ta ? 'ta' : 'en'}>{ta ? 'பரிந்துரையிலிருந்து திருத்தப்பட்டது' : 'edited from the suggestion'}</p>{/if}
 					</div>
 				</div>
@@ -291,14 +316,14 @@
 	<form onsubmit={doCorrect} class="dform">
 		<div class="row">
 			<label><span lang={ta ? 'ta' : 'en'}>{ta ? 'வகை' : 'Kind'}</span>
-				<select bind:value={dKind}><option value="name">{ta ? 'பெயர்' : 'Name'}</option><option value="article">{ta ? 'அகராதிப் பத்தி' : 'Dictionary paragraph'}</option></select></label>
+				<select bind:value={dKind}><option value="name">{ta ? 'பெயர்' : 'Name'}</option><option value="article">{ta ? 'அகராதிப் பத்தி' : 'Dictionary paragraph'}</option><option value="commentary">{ta ? 'விளக்கவுரைப் பத்தி' : 'Commentary paragraph'}</option></select></label>
 			{#if dKind === 'name'}
 				<label class="grow"><span lang={ta ? 'ta' : 'en'}>{ta ? 'ஆங்கிலப் பெயர் (பக்கத்தில் உள்ளபடி)' : 'English name (as on the page)'}</span><input type="text" bind:value={dName} required placeholder="Damascus" /></label>
 			{:else}
-				<label class="grow"><span lang={ta ? 'ta' : 'en'}>{ta ? 'பத்தி அடையாளம்' : 'Paragraph id'}</span><input type="text" bind:value={dParagraph} required placeholder="eastons/damascus#p1-ee1db5fc" /></label>
+				<label class="grow"><span lang={ta ? 'ta' : 'en'}>{ta ? 'பத்தி அடையாளம்' : 'Paragraph id'}</span><input type="text" bind:value={dParagraph} required placeholder={dKind === 'commentary' ? 'calvin/JHN.3.16#p2-d3832fbe' : 'eastons/damascus#p1-ee1db5fc'} /></label>
 			{/if}
 		</div>
-		<label><span lang={ta ? 'ta' : 'en'}>{ta ? 'தமிழ் உரை' : 'Tamil text'}</span><textarea bind:value={dText} lang="ta" rows={dKind === 'article' ? 4 : 1} required></textarea></label>
+		<label><span lang={ta ? 'ta' : 'en'}>{ta ? 'தமிழ் உரை' : 'Tamil text'}</span><textarea bind:value={dText} lang="ta" rows={dKind === 'name' ? 1 : 4} required></textarea></label>
 		{#if dErr}<p class="err" role="alert">{dErr}</p>{/if}
 		{#if dMsg}<p class="ok" lang={ta ? 'ta' : 'en'}>{dMsg}</p>{/if}
 		<div><button type="submit" class="primary" lang={ta ? 'ta' : 'en'}>{ta ? 'சேமி' : 'Save'}</button></div>
@@ -308,6 +333,7 @@
 <section class="card publish">
 	<h2 lang={ta ? 'ta' : 'en'}>{ta ? 'வெளியீடு' : 'Publishing'}</h2>
 	<p class="muted" lang={ta ? 'ta' : 'en'}>{ta ? 'ஏற்கப்பட்ட உரை 12 மணி நேரத்திற்கு ஒருமுறை தளத்திற்கு ஏற்றுமதி செய்யப்படுகிறது.' : 'Accepted text is exported to the site every 12 hours.'}</p>
+	<p class="muted" lang={ta ? 'ta' : 'en'}>{ta ? 'விளக்கவுரைத் திருத்தங்கள் bible-commentaries களஞ்சியத்துக்கு ஏற்றுமதியாகி, அதன் அடுத்த வெளியீட்டில் தளத்தில் தோன்றும்.' : 'Commentary corrections are exported to the bible-commentaries repository and appear on the site with its next publish.'}</p>
 	{#if status}
 		<dl>
 			<div><dt lang={ta ? 'ta' : 'en'}>{ta ? 'ஏற்கப்பட்டவை' : 'Accepted'}</dt><dd>{status.accepted}</dd></div>
