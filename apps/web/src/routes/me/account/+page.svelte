@@ -11,8 +11,27 @@
 	let confirmText = $state('');
 	let busy = $state(false);
 	let error = $state('');
+	let name = $state('');
+	let savedName = $state('');
+	let nameMsg = $state('');
 
-	onMount(async () => { const p = await profile(); share = p?.share_aggregates ?? true; });
+	onMount(async () => {
+		const p = await profile();
+		share = p?.share_aggregates ?? true;
+		name = savedName = p?.display_name ?? '';
+	});
+
+	async function saveName(e: Event) {
+		e.preventDefault();
+		const v = name.trim().replace(/\s+/g, ' ');
+		busy = true;
+		nameMsg = '';
+		try {
+			await updateProfile({ display_name: v });
+			name = savedName = v;
+			nameMsg = ta ? 'சேமிக்கப்பட்டது' : 'Saved';
+		} catch (e2) { error = (e2 as Error).message; } finally { busy = false; }
+	}
 
 	async function toggleShare() { share = !share; await updateProfile({ share_aggregates: share }); }
 	async function doExport() {
@@ -35,6 +54,16 @@
 
 <h1>{ta ? 'கணக்கு' : 'Account'}</h1>
 <p class="who">{session.user?.email}</p>
+
+<section>
+	<h2>{ta ? 'உங்கள் பெயர்' : 'Your name'}</h2>
+	<p class="muted">{ta ? 'பாடல் பட்டறையிலும் மதிப்பாய்விலும் உங்கள் பணிக்கு அருகில் காட்டப்படும்.' : 'Shown next to your work in the song workshop and in reviews.'}</p>
+	<form class="name" onsubmit={saveName}>
+		<input type="text" bind:value={name} maxlength="60" autocomplete="name" aria-label={ta ? 'உங்கள் பெயர்' : 'Your name'} oninput={() => (nameMsg = '')} />
+		<button type="submit" disabled={busy || !name.trim() || name.trim() === savedName}>{ta ? 'சேமி' : 'Save'}</button>
+		{#if nameMsg}<span class="muted" role="status">{nameMsg}</span>{/if}
+	</form>
+</section>
 
 <section>
 	<h2>{ta ? 'சமூகப் புள்ளிவிவரம்' : 'Community statistics'}</h2>
@@ -73,4 +102,6 @@
 	.del { border-color: var(--accent); color: var(--accent); }
 	textarea { display: block; width: 100%; margin-top: 0.6rem; font: 0.8rem ui-monospace, monospace; padding: 0.6rem; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: inherit; }
 	.err { color: var(--accent); }
+	.name { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+	.name input { flex: 1 1 14rem; font-family: var(--tamil); }
 </style>

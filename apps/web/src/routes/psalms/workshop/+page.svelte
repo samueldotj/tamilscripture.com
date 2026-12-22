@@ -6,6 +6,7 @@
 	import { settings } from '$lib/settings/store.svelte';
 	import { loadPsalmsIndex } from '$lib/psalms/load';
 	import type { PsalmRow } from '$lib/psalms/types';
+	import { profile } from '$lib/personal/repo';
 	import { listSongs, mySongRoles, startSong, STAGES, stageName, type SongRole, type SongRow, type Stage } from '$lib/psalms/songs/repo';
 
 	const ta = $derived(settings.value.uiLang === 'ta');
@@ -15,6 +16,7 @@
 	let filter = $state<Stage | 'all'>('all');
 	let loading = $state(true);
 	let err = $state('');
+	let noName = $state(false);
 
 	let creating = $state(false);
 	let psalm = $state(23);
@@ -26,6 +28,7 @@
 			const [s, r] = await Promise.all([listSongs(), mySongRoles()]);
 			songs = s;
 			roles = r;
+			if (r.length) profile().then((p) => (noName = !!p && !p.display_name?.trim())).catch(() => {});
 		} catch (e) {
 			err = (e as Error).message;
 		} finally {
@@ -73,6 +76,9 @@
 	</p>
 	{#if roles.length}
 		<p class="roles" lang={ta ? 'ta' : 'en'}>{ta ? 'உங்கள் பங்கு:' : 'Your roles:'} {roles.map((r) => roleName[r][ta ? 1 : 0]).join(', ')}</p>
+		{#if noName}
+			<p class="noname" lang={ta ? 'ta' : 'en'}>{ta ? 'மற்றவர்கள் உங்களை ஒரு எண்ணாகப் பார்க்கிறார்கள்.' : 'Others see you as a number.'} <a href="/me/account">{ta ? 'உங்கள் பெயரைச் சேர்க்கவும்' : 'Add your name'}</a></p>
+		{/if}
 	{/if}
 
 	{#if isPoet}
@@ -141,6 +147,7 @@
 	[lang='ta'] { font-family: var(--tamil); }
 	.intro { color: var(--ink-2, var(--muted)); max-width: 44rem; line-height: 1.6; margin: 0 0 0.6rem; }
 	.roles { font-size: 0.85rem; color: var(--muted); margin: 0 0 1rem; }
+	.noname { font-size: 0.9rem; margin: -0.6rem 0 1rem; padding: 0.5rem 0.8rem; border-left: 3px solid var(--accent); background: var(--surface); }
 	button { font: inherit; font-size: 0.88rem; font-weight: 600; padding: 0.45rem 1rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: inherit; cursor: pointer; min-height: 40px; }
 	button:disabled { opacity: 0.5; }
 	.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }

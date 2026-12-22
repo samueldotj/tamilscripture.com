@@ -71,7 +71,7 @@ The functions used for reading are:
 - `my_song_roles()`
 - `published_psalm_songs(psalm)`: granted to `anon`
 
-People appear by their display name only (`psalm_song_name`). Emails are shown only to moderators, in `list_song_roles`.
+People appear by their display name only (`psalm_song_name`). Emails are shown only to moderators, in `list_song_roles`. The name is filled at signup from the sign-in provider. People set or change it under "Your name" on /me/account (up to 60 characters). Anyone who has none shows as "user" and the first 8 characters of their id, and the workshop list asks them to add a name (21 Dec 2026).
 
 ## 4. Notation and playback
 

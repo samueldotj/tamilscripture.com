@@ -251,8 +251,8 @@ export async function clearHistory(): Promise<void> {
 	if (error) throw error;
 }
 
-export async function profile(): Promise<{ history_paused: boolean; share_aggregates: boolean; settings: Record<string, unknown> } | null> {
-	const { data, error } = await (await sb()).from('profiles').select('history_paused, share_aggregates, settings').maybeSingle();
+export async function profile(): Promise<{ history_paused: boolean; share_aggregates: boolean; settings: Record<string, unknown>; display_name: string | null } | null> {
+	const { data, error } = await (await sb()).from('profiles').select('history_paused, share_aggregates, settings, display_name').maybeSingle();
 	if (error) throw error;
 	return data;
 }
