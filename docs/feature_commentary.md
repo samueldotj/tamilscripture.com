@@ -47,7 +47,7 @@ published as they are and reviewed on the site.
 
 - **Target:** `commentary:{paragraph id}`, for example `commentary:calvin/JHN.3.16#p2-d3832fbe`. The
   paragraph id carries the hash of its English, so a correction applies only while that English is
-  unchanged. Migration `20261108200000_commentary_corrections.sql` adds the kind to `check_correction`;
+  unchanged. Migration `20261226100000_commentary_corrections.sql` adds the kind to `check_correction`;
   the tables, functions and RLS are the dictionary's. Text is Tamil, at most 4,000 characters (the
   longest draft paragraph is under that).
 - **Control:** one "Suggest a correction" per unit (`CommentarySuggest.svelte`), its paragraphs as the
