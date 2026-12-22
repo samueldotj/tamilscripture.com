@@ -10,6 +10,8 @@ export interface PlaySection {
 	id: string;
 	/** The melody of each lyric line, in order. */
 	lines: ParsedLine[];
+	/** The lyric lines, for a MIDI download's syllables. */
+	text?: string[];
 }
 
 export interface Place {

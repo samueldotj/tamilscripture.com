@@ -23,7 +23,7 @@
 	{#key song.id}
 		<h4 lang="ta">{song.title}</h4>
 		{#if song.music}
-			<SongPlayer lyrics={song.lyrics} music={song.music} {ta} bind:place />
+			<SongPlayer lyrics={song.lyrics} music={song.music} title={song.title} {ta} bind:place />
 		{/if}
 		<SongSheet lyrics={song.lyrics} music={song.music} {ta} {place} />
 		{#if song.music?.notes}<p class="note" lang="ta">{song.music.notes}</p>{/if}

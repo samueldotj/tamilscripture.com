@@ -247,7 +247,7 @@
 			{:else if editing === 'music' && lyrics}
 				<section class="card">
 					<h2 lang={L}>{ta ? 'இசை' : 'Music'}</h2>
-					<MusicEditor initial={(versionsOf('music').at(-1)?.body as Music) ?? null} lyrics={versionsOf('lyrics').at(-1)!.body as Lyrics} {ta} onsave={onSaveMusic} oncancel={() => (editing = null)} />
+					<MusicEditor initial={(versionsOf('music').at(-1)?.body as Music) ?? null} lyrics={versionsOf('lyrics').at(-1)!.body as Lyrics} title={song.title} {ta} onsave={onSaveMusic} oncancel={() => (editing = null)} />
 				</section>
 			{:else}
 				<section class="card">
@@ -287,7 +287,7 @@
 					{:else}
 						{#if music}
 							<div class="music">
-								<SongPlayer {lyrics} {music} {ta} bind:place />
+								<SongPlayer {lyrics} {music} title={song.title} {ta} bind:place />
 								{#if music.notes}<p class="vnote">{music.notes}</p>{/if}
 								{#if musicV?.note}<p class="vnote" lang="ta">“{musicV.note}”</p>{/if}
 								<Thread {detail} anchor="music" {ta} onchange={load} />

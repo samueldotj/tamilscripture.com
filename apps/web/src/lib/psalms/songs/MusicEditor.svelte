@@ -14,10 +14,11 @@
 	let {
 		initial,
 		lyrics,
+		title = '',
 		ta,
 		onsave,
 		oncancel
-	}: { initial: Music | null; lyrics: Lyrics; ta: boolean; onsave: (m: Music, note: string) => Promise<void>; oncancel: () => void } = $props();
+	}: { initial: Music | null; lyrics: Lyrics; title?: string; ta: boolean; onsave: (m: Music, note: string) => Promise<void>; oncancel: () => void } = $props();
 
 	// svelte-ignore state_referenced_locally
 	const start = JSON.parse(JSON.stringify(initial ?? {})) as Partial<Music>;
@@ -209,7 +210,7 @@
 	<section class="preview" aria-label={ta ? 'முன்னோட்டம்' : 'Preview'}>
 		<h3 lang={ta ? 'ta' : 'en'}>{ta ? 'முன்னோட்டம்' : 'Preview'}</h3>
 		{#if music.stanza.length}
-			<SongPlayer {lyrics} {music} {ta} bind:place />
+			<SongPlayer {lyrics} {music} {title} {ta} bind:place />
 		{/if}
 		{#if issues.length}
 			<p class="warn" lang={ta ? 'ta' : 'en'}>

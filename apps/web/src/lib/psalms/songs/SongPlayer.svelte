@@ -2,6 +2,7 @@
 	// Play controls for a Tamil psalm song (docs/feature_psalm_songs.md §4): the raga,
 	// tala and sruti, play and stop, tempo, the drone, and whether the pallavi comes
 	// back after the anupallavi and each stanza. It reports the note being sung through `place`.
+	// The melody can be downloaded as MIDI or WAV (export.ts), as it would be played.
 	import { onDestroy } from 'svelte';
 	import { SargamPlayer, type PlaySection } from './player';
 	import { findRaga, findTala, melodyFor, textLines, type Lyrics, type Music } from './sargam';
@@ -11,11 +12,14 @@
 		lyrics,
 		music,
 		ta,
+		title = '',
 		place = $bindable(null)
 	}: {
 		lyrics: Lyrics;
 		music: Music;
 		ta: boolean;
+		/** Names the downloaded files. */
+		title?: string;
 		place?: { block: string; line: number; cell: number } | null;
 	} = $props();
 
@@ -39,16 +43,16 @@
 		const linesOf = (text: string, m: typeof st) =>
 			textLines(text).map((_, i) => melodyFor(m, i)).filter((x) => !!x);
 		const out: PlaySection[] = [];
-		const p = hasPallavi ? { id: 'pallavi', lines: linesOf(lyrics.pallavi!, pal) } : null;
+		const p = hasPallavi ? { id: 'pallavi', lines: linesOf(lyrics.pallavi!, pal), text: textLines(lyrics.pallavi) } : null;
 		if (p) out.push(p);
 		const anu = linesOf(lyrics.anupallavi ?? '', pm.anupallavi);
 		if (anu.length) {
-			out.push({ id: 'anupallavi', lines: anu });
+			out.push({ id: 'anupallavi', lines: anu, text: textLines(lyrics.anupallavi) });
 			if (p && repeatPallavi) out.push(p);
 		}
 		lyrics.stanzas.forEach((s, i) => {
 			const lines = linesOf(s, st);
-			if (lines.length) out.push({ id: `stanza:${i + 1}`, lines });
+			if (lines.length) out.push({ id: `stanza:${i + 1}`, lines, text: textLines(s) });
 			if (p && repeatPallavi) out.push(p);
 		});
 		return out;
@@ -83,6 +87,32 @@
 			await player.play(sections);
 		} catch {
 			playing = false;
+		}
+	}
+
+	let saving = $state(false);
+	let saveErr = $state(false);
+	async function save(kind: 'mid' | 'wav') {
+		saving = true;
+		saveErr = false;
+		try {
+			const { toMidi, toWav, download } = await import('./export');
+			const pm = parseMusic(music);
+			const [n, d] = (music.meter ?? '4/4').split('/').map(Number);
+			const beats = tala?.angas.reduce((a, b) => a + b, 0) ?? 4;
+			const song = {
+				title: title || (ta ? 'பாடல்' : 'song'),
+				sections: build().map((s) => ({ ...s, name: s.id === 'pallavi' ? 'Pallavi' : s.id === 'anupallavi' ? 'Anupallavi' : `Stanza ${s.id.split(':')[1]}` })),
+				baseHz: pm.baseHz,
+				perBeat: pm.perBeat,
+				tempo,
+				meter: (western ? [n || 4, d || 4] : [beats, 4]) as [number, number]
+			};
+			download(kind === 'mid' ? toMidi(song) : await toWav(song), song.title, kind);
+		} catch {
+			saveErr = true;
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -130,6 +160,12 @@
 			<label class="opt"><input type="checkbox" bind:checked={repeatPallavi} /> <span lang={ta ? 'ta' : 'en'}>{hasAnupallavi ? (ta ? 'ஒவ்வொரு பகுதிக்கும் பின் பல்லவி' : 'Pallavi after each section') : ta ? 'ஒவ்வொரு சரணத்துக்கும் பின் பல்லவி' : 'Pallavi after each stanza'}</span></label>
 		{/if}
 	</div>
+	<div class="save" role="group" aria-label={ta ? 'மெட்டைப் பதிவிறக்கு' : 'Download the melody'}>
+		<span lang={ta ? 'ta' : 'en'}>{ta ? 'மெட்டைப் பதிவிறக்கு' : 'Download the melody'}</span>
+		<button type="button" disabled={saving} onclick={() => save('wav')} title={ta ? 'ஒலிக் கோப்பு' : 'Audio, the melody alone'}>↓ WAV</button>
+		<button type="button" disabled={saving} onclick={() => save('mid')} title={ta ? 'இசை மென்பொருளுக்கான குறிப்புகள், அசைகளுடன்' : 'Notes with the syllables, for music software'}>↓ MIDI</button>
+		{#if saveErr}<span class="err" role="alert" lang={ta ? 'ta' : 'en'}>{ta ? 'கோப்பை உருவாக்க முடியவில்லை.' : 'The file could not be made.'}</span>{/if}
+	</div>
 </div>
 
 <style>
@@ -146,6 +182,10 @@
 	.seg { display: inline-flex; border: var(--bw, 1px) solid var(--line-2); border-radius: 999px; overflow: hidden; }
 	.seg button { min-height: 36px; padding: 0.25rem 0.7rem; border: 0; background: var(--surface); color: var(--ink); font-size: 0.82rem; font-weight: 600; }
 	.seg button.on { background: var(--ink); color: var(--surface); }
+	.save { display: flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; align-items: center; font-size: 0.82rem; color: var(--muted); }
+	.save button { min-height: 36px; padding: 0.25rem 0.8rem; border: var(--bw, 1px) solid var(--line-2); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.82rem; font-weight: 600; }
+	.save button:disabled { opacity: 0.5; cursor: default; }
+	.save .err { color: var(--bad); }
 	.tempo { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 	.opt { display: inline-flex; gap: 0.35rem; align-items: center; font-size: 0.85rem; }
 	.opt span[lang='ta'], .play, .seg button { font-family: inherit; }

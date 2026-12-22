@@ -116,6 +116,8 @@ A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m
 
 **Player** (`player.ts`). Web Audio plays a soft voice-like tone with vibrato over a drone of sawtooth Sa, Pa and lower Sa. The order is the pallavi, the anupallavi (once), then each stanza, with the pallavi again after the anupallavi and after each stanza (this can be turned off). The tempo can be set to 0.8×, 1× or 1.2×. The note being sung is lit, read from the AudioContext's clock. Gamakas are not drawn: the player is a guide to the tune, not a performance.
 
+**Downloads** (`export.ts`, loaded on the first download; added 21 Dec 2026). Under the player, in the workshop, the music editor's preview and "Sing this psalm", the melody can be saved as WAV or MIDI. Both are made in the browser from the sections the player plays, at the tempo and with the pallavi repeats chosen there. They keep strictly to the beat, without the player's breath between sections. The WAV is the melody alone, with no drone, 44.1 kHz mono (about 5 MB a minute), for tools that take a recorded tune. The MIDI file has the tempo, the time signature, a marker for each section and the syllables as lyric events in UTF-8, for music software.
+
 ## 5. Pages
 
 - **`/psalms/workshop`** (`ssr = false`, signed in). Lists every song, with filter chips by stage and a count of open comments. Poets see "New song": a psalm picker showing Tamil titles, and a title field.
