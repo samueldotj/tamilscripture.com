@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Comment threads on one part of a song (docs/feature_psalm_songs.md §6): the
-	// pallavi, a stanza, the music or the song as a whole. Anyone signed in writes and
+	// pallavi, the anupallavi, a stanza, the music or the song as a whole. Anyone signed in writes and
 	// replies; the commenter, the song's poet or composer, and reviewers resolve.
 	import { comment, deleteComment, editComment, resolveComment, stageName, type SongComment, type SongDetail } from './repo';
 

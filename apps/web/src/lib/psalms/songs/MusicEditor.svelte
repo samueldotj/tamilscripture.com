@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The composer's editor (docs/feature_psalm_songs.md §4). The composer writes the
 	// song in sargam (raga, tala, sruti, swaras) or in western notation (key, time
-	// signature, ABC notes), one melody line per lyric line, for the pallavi and for
-	// the stanzas (every stanza is sung to the same melody). The preview below lines
+	// signature, ABC notes), one melody line per lyric line, for the pallavi, the anupallavi and
+	// for the stanzas (every stanza is sung to the same melody). The preview below lines
 	// the lyrics up under the notes, marks lines that do not fit, and plays the tune.
 	// Switching notation keeps what was typed in the other one until saving.
 	import { RAGAS, SRUTIS, TALAS, findRaga, type Lyrics, type Music } from './sargam';
@@ -34,8 +34,10 @@
 	let meter = $state(start.meter ?? '4/4');
 	const startText = (l: string[] | undefined, w: boolean) => ((start.notation === 'western') === w ? (l ?? []).join('\n') : '');
 	let pallaviS = $state(startText(start.pallavi, false));
+	let anupallaviS = $state(startText(start.anupallavi, false));
 	let stanzaS = $state(startText(start.stanza, false));
 	let pallaviW = $state(startText(start.pallavi, true));
+	let anupallaviW = $state(startText(start.anupallavi, true));
 	let stanzaW = $state(startText(start.stanza, true));
 	const western = $derived(notation === 'western');
 	let notes = $state(start.notes ?? '');
@@ -57,6 +59,7 @@
 					meter,
 					tempo: Number(tempo) || 72,
 					pallavi: lines(pallaviW),
+					anupallavi: lines(anupallaviW),
 					stanza: lines(stanzaW),
 					notes: notes.trim() || undefined
 				}
@@ -70,12 +73,14 @@
 					arohanam: arohanam.trim() || undefined,
 					avarohanam: avarohanam.trim() || undefined,
 					pallavi: lines(pallaviS),
+					anupallavi: lines(anupallaviS),
 					stanza: lines(stanzaS),
 					notes: notes.trim() || undefined
 				}
 	);
 	const issues = $derived(fitIssues(lyrics, music));
 	const hasPallavi = $derived(!!lyrics.pallavi?.trim());
+	const hasAnupallavi = $derived(!!lyrics.anupallavi?.trim());
 
 	async function save(e: Event) {
 		e.preventDefault();
@@ -178,6 +183,15 @@
 				<textarea bind:value={pallaviW} rows="3" class="abc" spellcheck="false" placeholder="G2 A B | c2 B A | G4 |]"></textarea>
 			{:else}
 				<textarea bind:value={pallaviS} rows="3" lang="ta" spellcheck="false" placeholder="ஸ ரி க , | ப த ஸ' , ||"></textarea>
+			{/if}
+		</label>
+	{/if}
+	{#if hasAnupallavi}
+		<label class="blk"><span>{ta ? 'அனுபல்லவி மெட்டு' : 'Anupallavi melody'}</span>
+			{#if western}
+				<textarea bind:value={anupallaviW} rows="3" class="abc" spellcheck="false" placeholder="d2 c B | A2 B c | d4 |]"></textarea>
+			{:else}
+				<textarea bind:value={anupallaviS} rows="3" lang="ta" spellcheck="false" placeholder="ப த ஸ' , | ரி' ஸ' த , ||"></textarea>
 			{/if}
 		</label>
 	{/if}

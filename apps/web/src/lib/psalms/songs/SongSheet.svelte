@@ -1,6 +1,6 @@
 <script lang="ts">
-	// A Tamil psalm song on the page (docs/feature_psalm_songs.md §5): the pallavi and
-	// the stanzas, each lyric line with its melody: swaras above the sung syllables for
+	// A Tamil psalm song on the page (docs/feature_psalm_songs.md §5): the pallavi,
+	// the anupallavi and the stanzas, each lyric line with its melody: swaras above the sung syllables for
 	// sargam, or a staff with the syllables under it for western notation
 	// (StaffLine, loaded only then). Without music it is the lyrics alone. The workshop passes `after`
 	// to put a comment thread under each block; the player passes `place` to light
@@ -20,7 +20,7 @@
 		lyrics: Lyrics;
 		music?: Music | null;
 		ta: boolean;
-		/** The block ('pallavi', 'stanza:2'), line and cell being sung. */
+		/** The block ('pallavi', 'anupallavi', 'stanza:2'), line and cell being sung. */
 		place?: { block: string; line: number; cell: number } | null;
 		/** Mark lines whose syllables and notes differ (the workshop). */
 		showFit?: boolean;
@@ -32,6 +32,7 @@
 
 	const blocks = $derived([
 		...(lyrics.pallavi?.trim() ? [{ id: 'pallavi', name: ta ? 'பல்லவி' : 'Pallavi', lines: textLines(lyrics.pallavi), melody: pm?.pallavi ?? [], src: pm?.pallaviSrc ?? [] }] : []),
+		...(lyrics.anupallavi?.trim() ? [{ id: 'anupallavi', name: ta ? 'அனுபல்லவி' : 'Anupallavi', lines: textLines(lyrics.anupallavi), melody: pm?.anupallavi ?? [], src: pm?.anupallaviSrc ?? [] }] : []),
 		...lyrics.stanzas.map((s, i) => ({ id: `stanza:${i + 1}`, name: ta ? `சரணம் ${i + 1}` : `Stanza ${i + 1}`, lines: textLines(s), melody: pm?.stanza ?? [], src: pm?.stanzaSrc ?? [] }))
 	]);
 

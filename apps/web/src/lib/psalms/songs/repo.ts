@@ -161,10 +161,11 @@ export function publishedSongs(psalm: number, f: typeof fetch = fetch): Promise<
 	return p;
 }
 
-/** Comment anchors: the whole song, the pallavi, a stanza (1-based) or the music. */
+/** Comment anchors: the whole song, the pallavi, the anupallavi, a stanza (1-based) or the music. */
 export function anchorName(anchor: string, ta: boolean): string {
 	if (anchor === 'general') return ta ? 'பொது' : 'General';
 	if (anchor === 'pallavi') return ta ? 'பல்லவி' : 'Pallavi';
+	if (anchor === 'anupallavi') return ta ? 'அனுபல்லவி' : 'Anupallavi';
 	if (anchor === 'music') return ta ? 'இசை' : 'Music';
 	const n = anchor.split(':')[1];
 	return ta ? `சரணம் ${n}` : `Stanza ${n}`;

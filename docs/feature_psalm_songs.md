@@ -17,7 +17,7 @@ A poet writes Tamil lyrics for a psalm while a composer sets them to music and r
 | Roles | Site-wide song roles (poet, composer, reviewer), given by moderators. They are separate from the dictionary's reviewer role. A site moderator holds every song role. |
 | Who sees drafts | Any signed-in user reads the workshop and comments. Anonymous readers see only published songs. |
 | Music | The composer chooses per song: typed Carnatic sargam (swaras, with raga, tala, sruti and tempo), or western notation (ABC note text, with key, time signature and tempo), drawn as staff notation. A song is in one notation, not both. There is no audio file. Western notation was added on 21 Dec 2026. |
-| Melody scope | One melody for the pallavi and one for the stanzas. Every stanza is sung to the stanza melody. |
+| Melody scope | One melody each for the pallavi, the anupallavi and the stanzas. The pallavi and anupallavi are optional. Every stanza is sung to the stanza melody. The anupallavi was added on 21 Dec 2026 (`20261225100000_psalm_songs_anupallavi.sql`). |
 | Approval | One approval, at the end. The song's poet or composer, or a reviewer, sends the draft to the final review. A moderator approves it there, which publishes it. Theology is reviewed in the draft by reviewers; there is no separate theologian role. |
 | Fixes in review | The poet and composer can still save small fixes in the final review. Larger changes go back to the draft. |
 | Sending back | Reviewers send a song in review back to the draft and must give a reason. Only a moderator can unpublish (to the draft or the review). |
@@ -51,7 +51,7 @@ The migration is `supabase/migrations/20261221100000_psalm_songs.sql` and its te
 |---|---|
 | `psalm_songs` | psalm (1–150), title, stage, poet, composer, the latest lyrics and music version numbers, published_at |
 | `psalm_song_versions` | (song, kind `lyrics`/`music`, n) → `body` jsonb, note, author |
-| `psalm_song_comments` | anchor (`general`, `pallavi`, `stanza:N`, `music`), parent (one level of replies), stage and versions at the time, resolved |
+| `psalm_song_comments` | anchor (`general`, `pallavi`, `anupallavi`, `stanza:N`, `music`), parent (one level of replies), stage and versions at the time, resolved |
 | `psalm_song_events` | create, lyrics, music, submit, approve, send_back, publish, unpublish, retitle: from and to stage, note, actor. Older events keep the old stage names |
 | `psalm_song_roles` | user, role |
 
@@ -59,10 +59,10 @@ Bodies:
 
 ```jsonc
 // lyrics: lines are separated by \n; must contain Tamil; no HTML
-{ "pallavi": "கர்த்தர் என் மேய்ப்பர்\nகுறைவு எனக்கில்லை", "stanzas": ["…", "…"] }
+{ "pallavi": "கர்த்தர் என் மேய்ப்பர்\nகுறைவு எனக்கில்லை", "anupallavi": "…", "stanzas": ["…", "…"] }
 // music
 { "raga": "mohanam", "tala": "adi", "sruti": "C", "tempo": 72, "speed": 2,
-  "arohanam": "…", "avarohanam": "…", "pallavi": ["ஸ ரி க , | …"], "stanza": ["…"], "notes": "…" }
+  "arohanam": "…", "avarohanam": "…", "pallavi": ["ஸ ரி க , | …"], "anupallavi": ["…"], "stanza": ["…"], "notes": "…" }
 ```
 
 The functions used for reading are:
@@ -114,7 +114,7 @@ A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m
 
 **Playing.** The player plays western songs from middle C, with the lengths in quarter notes at the tempo's ♩ per minute. It shows the key and time signature in place of the raga, tala and sruti, and plays no drone. The note being sung is lit on the staff.
 
-**Player** (`player.ts`). Web Audio plays a soft voice-like tone with vibrato over a drone of sawtooth Sa, Pa and lower Sa. The order is the pallavi, then each stanza, with the pallavi again after each stanza (this can be turned off). The tempo can be set to 0.8×, 1× or 1.2×. The note being sung is lit, read from the AudioContext's clock. Gamakas are not drawn: the player is a guide to the tune, not a performance.
+**Player** (`player.ts`). Web Audio plays a soft voice-like tone with vibrato over a drone of sawtooth Sa, Pa and lower Sa. The order is the pallavi, the anupallavi (once), then each stanza, with the pallavi again after the anupallavi and after each stanza (this can be turned off). The tempo can be set to 0.8×, 1× or 1.2×. The note being sung is lit, read from the AudioContext's clock. Gamakas are not drawn: the player is a guide to the tune, not a performance.
 
 ## 5. Pages
 
@@ -123,16 +123,16 @@ A song in western notation has `"notation": "western"`, a `key` (`G`, `Bb`, `F#m
   - The stage bar, and a short note on what happens in this stage.
   - The actions the caller's roles allow: write or revise lyrics, compose or revise music, send to the final review, approve and publish, send back or unpublish. "Send to final review" is greyed out, with the reason shown, while lyrics or music are missing or a thread is open.
   - A Song tab with version pickers for the lyrics and the music, and "Compare with v(n−1)", a word diff of the lyrics.
-  - The player and the music's own thread, a general thread, and the sheet with a thread under the pallavi and under each stanza.
+  - The player and the music's own thread, a general thread, and the sheet with a thread under the pallavi, the anupallavi and each stanza.
   - A History tab listing every event and its note.
 - **Editors.**
-  - `LyricsEditor`: the pallavi and the stanzas (add, move, remove), with a syllable count beside each line.
+  - `LyricsEditor`: the pallavi, the anupallavi and the stanzas (add, move, remove), with a syllable count beside each line.
   - `MusicEditor`: a Sargam / Western switch. Sargam has raga, tala, sruti, tempo, swaras per beat, arohanam and avarohanam. Western has key, time signature and tempo. Each has its own notation help panel. A live preview shows the player and the fit warnings. Switching keeps what was typed in the other notation until saving.
 - The workshop is linked from /mod (the "Songs" tab), from /mod → Roles, and from under "Sing this psalm" for signed-in users.
 
 ## 6. Comments
 
-Threads hang on the whole song, the pallavi, a stanza, or the music. Each comment shows:
+Threads hang on the whole song, the pallavi, the anupallavi, a stanza, or the music. Each comment shows:
 - the lyrics or music version it was written on (red when that is no longer the current version)
 - the stage it was written in
 - whether it is resolved, and by whom

@@ -110,12 +110,15 @@ export interface Music {
 	arohanam?: string;
 	avarohanam?: string;
 	pallavi?: string[];
+	anupallavi?: string[];
 	stanza: string[];
 	notes?: string;
 }
 
 export interface Lyrics {
 	pallavi?: string | null;
+	/** Sung once, after the first pallavi, to its own melody. */
+	anupallavi?: string | null;
 	stanzas: string[];
 }
 
@@ -307,7 +310,7 @@ export function lineSyllables(line: string): string[] {
 	return out;
 }
 
-/** Text lines of a stanza or pallavi, blank lines dropped. */
+/** Text lines of a stanza, pallavi or anupallavi, blank lines dropped. */
 export function textLines(text: string | null | undefined): string[] {
 	return (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
 }

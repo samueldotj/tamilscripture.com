@@ -6,7 +6,7 @@
 import type { ParsedLine } from './sargam';
 
 export interface PlaySection {
-	/** 'pallavi' or 'stanza:N' */
+	/** 'pallavi', 'anupallavi' or 'stanza:N' */
 	id: string;
 	/** The melody of each lyric line, in order. */
 	lines: ParsedLine[];
@@ -91,7 +91,7 @@ export class SargamPlayer {
 					t += dur;
 				}
 			}
-			t += unit * 2; // a breath between pallavi and stanzas
+			t += unit * 2; // a breath between sections
 		}
 		this.total = t - start;
 		if (this.opts.drone !== false) this.droneFor(ctx, master, start - 0.2, t + 0.6);

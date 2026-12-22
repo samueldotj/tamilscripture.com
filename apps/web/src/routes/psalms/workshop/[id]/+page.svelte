@@ -143,6 +143,7 @@
 		const a = prevLyricsV.body as Lyrics;
 		const out: { name: string; pieces: ReturnType<typeof diffWords> }[] = [];
 		if (a.pallavi || lyrics.pallavi) out.push({ name: ta ? 'பல்லவி' : 'Pallavi', pieces: diffWords(a.pallavi ?? '', lyrics.pallavi ?? '') });
+		if (a.anupallavi || lyrics.anupallavi) out.push({ name: ta ? 'அனுபல்லவி' : 'Anupallavi', pieces: diffWords(a.anupallavi ?? '', lyrics.anupallavi ?? '') });
 		const n = Math.max(a.stanzas.length, lyrics.stanzas.length);
 		for (let i = 0; i < n; i++) out.push({ name: ta ? `சரணம் ${i + 1}` : `Stanza ${i + 1}`, pieces: diffWords(a.stanzas[i] ?? '', lyrics.stanzas[i] ?? '') });
 		return out;

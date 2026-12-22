@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The poet's editor (docs/feature_psalm_songs.md §5): an optional pallavi and the
+	// The poet's editor (docs/feature_psalm_songs.md §5): an optional pallavi and anupallavi, and the
 	// stanzas, one sung line per line of text. Each line shows its syllable count as
 	// sung, so lines meant for one tune can be matched. Saving makes a new version.
 	import { lineSyllables, type Lyrics } from './sargam';
@@ -14,6 +14,7 @@
 	// svelte-ignore state_referenced_locally
 	const start = JSON.parse(JSON.stringify(initial ?? { pallavi: '', stanzas: [''] })) as Lyrics;
 	let pallavi = $state(start.pallavi ?? '');
+	let anupallavi = $state(start.anupallavi ?? '');
 	let stanzas = $state<string[]>(start.stanzas.length ? start.stanzas : ['']);
 	let note = $state('');
 	let busy = $state(false);
@@ -34,7 +35,7 @@
 		busy = true;
 		err = '';
 		try {
-			await onsave({ pallavi: pallavi.trim() || null, stanzas: stanzas.map((s) => s.trim()).filter(Boolean) }, note.trim());
+			await onsave({ pallavi: pallavi.trim() || null, anupallavi: anupallavi.trim() || null, stanzas: stanzas.map((s) => s.trim()).filter(Boolean) }, note.trim());
 		} catch (e2) {
 			err = (e2 as Error).message;
 		} finally {
@@ -58,6 +59,13 @@
 		<div class="field">
 			<textarea bind:value={pallavi} rows="3" lang="ta" maxlength="2000"></textarea>
 			<ol class="counts" aria-label={ta ? 'அசைகள்' : 'Syllables'}>{#each counts(pallavi) as c, i (i)}<li>{c}</li>{/each}</ol>
+		</div>
+	</label>
+	<label class="blk">
+		<span lang={ta ? 'ta' : 'en'}>{ta ? 'அனுபல்லவி (விருப்பம்; பல்லவிக்குப் பின் ஒருமுறை)' : 'Anupallavi (optional; sung once, after the pallavi)'}</span>
+		<div class="field">
+			<textarea bind:value={anupallavi} rows="3" lang="ta" maxlength="2000"></textarea>
+			<ol class="counts" aria-label={ta ? 'அசைகள்' : 'Syllables'}>{#each counts(anupallavi) as c, i (i)}<li>{c}</li>{/each}</ol>
 		</div>
 	</label>
 	{#each stanzas as _, i (i)}

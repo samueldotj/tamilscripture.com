@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Play controls for a Tamil psalm song (docs/feature_psalm_songs.md §4): the raga,
 	// tala and sruti, play and stop, tempo, the drone, and whether the pallavi comes
-	// back after each stanza. It reports the note being sung through `place`.
+	// back after the anupallavi and each stanza. It reports the note being sung through `place`.
 	import { onDestroy } from 'svelte';
 	import { SargamPlayer, type PlaySection } from './player';
 	import { findRaga, findTala, melodyFor, textLines, type Lyrics, type Music } from './sargam';
@@ -30,6 +30,7 @@
 	const tala = $derived(findTala(music.tala));
 	const tempo = $derived(Math.round((music.tempo ?? 72) * rate));
 	const hasPallavi = $derived(!!lyrics.pallavi?.trim() && (music.pallavi?.length ?? 0) > 0);
+	const hasAnupallavi = $derived(!!lyrics.anupallavi?.trim() && (music.anupallavi?.length ?? 0) > 0);
 
 	function build(): PlaySection[] {
 		const pm = parseMusic(music);
@@ -40,6 +41,11 @@
 		const out: PlaySection[] = [];
 		const p = hasPallavi ? { id: 'pallavi', lines: linesOf(lyrics.pallavi!, pal) } : null;
 		if (p) out.push(p);
+		const anu = linesOf(lyrics.anupallavi ?? '', pm.anupallavi);
+		if (anu.length) {
+			out.push({ id: 'anupallavi', lines: anu });
+			if (p && repeatPallavi) out.push(p);
+		}
 		lyrics.stanzas.forEach((s, i) => {
 			const lines = linesOf(s, st);
 			if (lines.length) out.push({ id: `stanza:${i + 1}`, lines });
@@ -121,7 +127,7 @@
 		<span class="tempo">♩ = {tempo}</span>
 		{#if !western}<label class="opt"><input type="checkbox" bind:checked={drone} /> <span lang={ta ? 'ta' : 'en'}>{ta ? 'சுருதிப் பெட்டி' : 'Drone'}</span></label>{/if}
 		{#if hasPallavi}
-			<label class="opt"><input type="checkbox" bind:checked={repeatPallavi} /> <span lang={ta ? 'ta' : 'en'}>{ta ? 'ஒவ்வொரு சரணத்துக்கும் பின் பல்லவி' : 'Pallavi after each stanza'}</span></label>
+			<label class="opt"><input type="checkbox" bind:checked={repeatPallavi} /> <span lang={ta ? 'ta' : 'en'}>{hasAnupallavi ? (ta ? 'ஒவ்வொரு பகுதிக்கும் பின் பல்லவி' : 'Pallavi after each section') : ta ? 'ஒவ்வொரு சரணத்துக்கும் பின் பல்லவி' : 'Pallavi after each stanza'}</span></label>
 		{/if}
 	</div>
 </div>
