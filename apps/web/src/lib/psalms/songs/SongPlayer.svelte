@@ -1,12 +1,12 @@
 <script lang="ts">
-	// Play controls for a Tamil psalm song (docs/feature_psalm_songs.md §4): the raga,
-	// tala and sruti, play and stop, tempo, the drone, and whether the pallavi comes
+	// Play controls for a Tamil psalm song (docs/feature_psalm_songs.md §4): the key
+	// and time signature, play and stop, tempo, and whether the pallavi comes
 	// back after the anupallavi and each stanza. It reports the note being sung through `place`.
 	// The melody can be downloaded as MIDI or WAV (export.ts), as it would be played.
 	import { onDestroy } from 'svelte';
-	import { SargamPlayer, type PlaySection } from './player';
-	import { findRaga, findTala, melodyFor, textLines, type Lyrics, type Music } from './sargam';
-	import { isWestern, parseMusic } from './notation';
+	import { MelodyPlayer, type PlaySection } from './player';
+	import { melodyFor, textLines, type Lyrics, type Music } from './syllables';
+	import { parseMusic } from './notation';
 
 	let {
 		lyrics,
@@ -25,13 +25,9 @@
 
 	let playing = $state(false);
 	let rate = $state(1);
-	let drone = $state(true);
 	let repeatPallavi = $state(true);
 	let sections: PlaySection[] = [];
 
-	const western = $derived(isWestern(music));
-	const raga = $derived(findRaga(music.raga));
-	const tala = $derived(findTala(music.tala));
 	const tempo = $derived(Math.round((music.tempo ?? 72) * rate));
 	const hasPallavi = $derived(!!lyrics.pallavi?.trim() && (music.pallavi?.length ?? 0) > 0);
 	const hasAnupallavi = $derived(!!lyrics.anupallavi?.trim() && (music.anupallavi?.length ?? 0) > 0);
@@ -58,10 +54,10 @@
 		return out;
 	}
 
-	const player = new SargamPlayer({
-		saHz: 0,
+	const player = new MelodyPlayer({
+		baseHz: 0,
 		tempo: 72,
-		speed: 2,
+		perBeat: 1,
 		onplace: (p) => {
 			place = p ? { block: sections[p.section]?.id ?? '', line: p.line, cell: p.cell } : null;
 		},
@@ -75,13 +71,8 @@
 			return;
 		}
 		sections = build();
-		Object.assign(player.opts, {
-			saHz: parseMusic(music).baseHz,
-			tempo,
-			speed: parseMusic(music).perBeat,
-			// A drone on Sa belongs to sargam; western songs play the melody alone.
-			drone: drone && !western
-		});
+		const pm = parseMusic(music);
+		Object.assign(player.opts, { baseHz: pm.baseHz, tempo, perBeat: pm.perBeat });
 		playing = true;
 		try {
 			await player.play(sections);
@@ -99,14 +90,13 @@
 			const { toMidi, toWav, download } = await import('./export');
 			const pm = parseMusic(music);
 			const [n, d] = (music.meter ?? '4/4').split('/').map(Number);
-			const beats = tala?.angas.reduce((a, b) => a + b, 0) ?? 4;
 			const song = {
 				title: title || (ta ? 'பாடல்' : 'song'),
 				sections: build().map((s) => ({ ...s, name: s.id === 'pallavi' ? 'Pallavi' : s.id === 'anupallavi' ? 'Anupallavi' : `Stanza ${s.id.split(':')[1]}` })),
 				baseHz: pm.baseHz,
 				perBeat: pm.perBeat,
 				tempo,
-				meter: (western ? [n || 4, d || 4] : [beats, 4]) as [number, number]
+				meter: [n || 4, d || 4] as [number, number]
 			};
 			download(kind === 'mid' ? toMidi(song) : await toWav(song), song.title, kind);
 		} catch {
@@ -130,20 +120,8 @@
 
 <div class="player">
 	<dl class="facts" lang={ta ? 'ta' : 'en'}>
-		{#if western}
 		<div><dt>{ta ? 'சுருதி' : 'Key'}</dt><dd>{music.key ?? 'C'}</dd></div>
 		<div><dt>{ta ? 'தாளக் குறி' : 'Time'}</dt><dd>{music.meter ?? '4/4'}</dd></div>
-		{:else}
-		<div><dt>{ta ? 'ராகம்' : 'Raga'}</dt><dd>{raga ? (ta ? raga.ta : raga.en) : music.raga}</dd></div>
-		<div><dt>{ta ? 'தாளம்' : 'Tala'}</dt><dd>{tala ? (ta ? tala.ta : tala.en) : music.tala}</dd></div>
-		<div><dt>{ta ? 'சுருதி' : 'Sruti'}</dt><dd>{music.sruti ?? 'C'}</dd></div>
-		{#if music.arohanam || raga?.arohanam}
-			<div class="wide"><dt>{ta ? 'ஆரோகணம்' : 'Arohanam'}</dt><dd lang="ta">{music.arohanam || raga?.arohanam}</dd></div>
-		{/if}
-		{#if music.avarohanam || raga?.avarohanam}
-			<div class="wide"><dt>{ta ? 'அவரோகணம்' : 'Avarohanam'}</dt><dd lang="ta">{music.avarohanam || raga?.avarohanam}</dd></div>
-		{/if}
-		{/if}
 	</dl>
 	<div class="controls">
 		<button type="button" class="play" onclick={toggle} aria-pressed={playing}>
@@ -155,7 +133,6 @@
 			{/each}
 		</div>
 		<span class="tempo">♩ = {tempo}</span>
-		{#if !western}<label class="opt"><input type="checkbox" bind:checked={drone} /> <span lang={ta ? 'ta' : 'en'}>{ta ? 'சுருதிப் பெட்டி' : 'Drone'}</span></label>{/if}
 		{#if hasPallavi}
 			<label class="opt"><input type="checkbox" bind:checked={repeatPallavi} /> <span lang={ta ? 'ta' : 'en'}>{hasAnupallavi ? (ta ? 'ஒவ்வொரு பகுதிக்கும் பின் பல்லவி' : 'Pallavi after each section') : ta ? 'ஒவ்வொரு சரணத்துக்கும் பின் பல்லவி' : 'Pallavi after each stanza'}</span></label>
 		{/if}
@@ -175,7 +152,6 @@
 	.facts dt { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
 	.facts dd { margin: 0; font-weight: 600; }
 	.facts[lang='ta'] { font-family: var(--tamil); }
-	dd[lang='ta'] { font-family: var(--tamil); }
 	.controls { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; }
 	button { font: inherit; cursor: pointer; }
 	.play { min-height: 40px; padding: 0.4rem 1.1rem; border-radius: 999px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; }

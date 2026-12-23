@@ -2,10 +2,10 @@
 // a MIDI file with the syllables on the notes, for music software, and a WAV of
 // the melody alone, for tools that listen to a tune. Both are made in the browser
 // from the sections the player plays, so they follow its tempo and its pallavi
-// repeats, but they keep to the beat: the player's breath between sections and
-// its drone are left out. Loaded only when a download is asked for.
+// repeats, but they keep to the beat: the player's breath between sections is
+// left out. Loaded only when a download is asked for.
 import type { PlaySection } from './player';
-import { lineSyllables, underlay } from './sargam';
+import { lineSyllables, underlay } from './syllables';
 
 export interface ExportSong {
 	title: string;

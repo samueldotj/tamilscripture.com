@@ -1,8 +1,8 @@
 // Western notation for the Tamil psalm songs (docs/feature_psalm_songs.md §4): a
-// composer may write a song's melody as ABC note text instead of sargam, one line
+// composer writes a song's melody as ABC note text, one line
 // per lyric line, with the key and time signature set once for the song. This
-// parses the subset of ABC a melody needs into the same cells the sargam parser
-// gives, so the syllable fit and the player work alike; abcjs draws the staff
+// parses the subset of ABC a melody needs into cells (syllables.ts), so the
+// syllable fit and the player can use them; abcjs draws the staff
 // (StaffLine.svelte) from abcLine().
 //
 //   C D E F G A B c d e …   notes: C is middle C, lower case an octave up,
@@ -16,7 +16,7 @@
 //   [CEG]                  a chord (its top note is sung)
 //   z                      a rest
 //   | || |] |: :|          bar lines
-import type { Cell, ParsedLine } from './sargam';
+import type { Cell, ParsedLine } from './syllables';
 
 export const KEYS = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'F', 'Bb', 'Eb', 'Ab', 'Db', 'Am', 'Em', 'Bm', 'F#m', 'C#m', 'Dm', 'Gm', 'Cm', 'Fm'] as const;
 export const METERS = ['4/4', '3/4', '2/4', '6/8', '9/8', '12/8', '2/2', '3/2'] as const;
@@ -178,7 +178,7 @@ export function parseAbcLine(src: string, key: string): ParsedLine {
 
 /** Lyrics for abcjs's w: line: a token per note (rests take none), syllables of a
  *  word joined by "-", "_" holding a syllable over a slurred note, "*" for a tied
- *  note. Extra syllables share the last note, as in the sargam sheet. */
+ *  note. Extra syllables share the last note. */
 export function abcLyrics(line: ParsedLine, syllables: string[]): string {
 	const clean = (s: string) => s.replace(/[-_*~\\|]/g, '‐').trim();
 	const notes = line.cells.filter((c) => c.kind === 'note' || c.kind === 'hold');

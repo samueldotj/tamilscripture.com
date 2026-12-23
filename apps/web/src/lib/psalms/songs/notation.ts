@@ -1,44 +1,38 @@
-// A song's melody in either notation (docs/feature_psalm_songs.md §4): sargam
-// (sargam.ts) or western ABC (western.ts), parsed to the same cells so the sheet,
-// the syllable fit and the player need not care which.
-import { findRaga, lineSyllables, melodyFor, parseLine, saHz, textLines, type Lyrics, type Music, type ParsedLine } from './sargam';
+// A song's melody (docs/feature_psalm_songs.md §4), western ABC note lines
+// (western.ts) parsed to cells, so the sheet, the syllable fit and the player can
+// share them.
+import { lineSyllables, melodyFor, textLines, type Lyrics, type Music, type ParsedLine } from './syllables';
 import { C4_HZ, parseAbcLine } from './western';
 
-export const isWestern = (m: Music | null | undefined) => m?.notation === 'western';
-
 export interface ParsedMusic {
-	western: boolean;
 	pallavi: ParsedLine[];
 	anupallavi: ParsedLine[];
 	stanza: ParsedLine[];
-	/** The source text of each melody line, for drawing western lines. */
+	/** The source text of each melody line, for drawing the staff. */
 	pallaviSrc: string[];
 	anupallaviSrc: string[];
 	stanzaSrc: string[];
-	/** Hz of semitone 0: Sa for sargam, middle C for western. */
+	/** Hz of semitone 0, middle C. */
 	baseHz: number;
-	/** Cells a beat: the speed for sargam; western lengths are in quarter notes. */
+	/** Cells a beat: lengths are in quarter notes. */
 	perBeat: number;
 }
 
 export function parseMusic(m: Music): ParsedMusic {
-	const western = isWestern(m);
-	const raga = western ? undefined : findRaga(m.raga);
 	const src = (l: string[] | undefined) => (l ?? []).filter((x) => x.trim());
-	const parse = (l: string) => (western ? parseAbcLine(l, m.key ?? 'C') : parseLine(l, raga));
+	const parse = (l: string) => parseAbcLine(l, m.key ?? 'C');
 	const pallaviSrc = src(m.pallavi);
 	const anupallaviSrc = src(m.anupallavi);
 	const stanzaSrc = src(m.stanza);
 	return {
-		western,
 		pallavi: pallaviSrc.map(parse),
 		anupallavi: anupallaviSrc.map(parse),
 		stanza: stanzaSrc.map(parse),
 		pallaviSrc,
 		anupallaviSrc,
 		stanzaSrc,
-		baseHz: western ? C4_HZ : saHz(m.sruti),
-		perBeat: western ? 1 : (m.speed ?? 2)
+		baseHz: C4_HZ,
+		perBeat: 1
 	};
 }
 

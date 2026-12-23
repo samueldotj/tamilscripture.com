@@ -5,7 +5,7 @@
 // page does not load the client for anonymous readers.
 import { sb } from '$lib/supabase/client';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '$lib/supabase/config';
-import type { Lyrics, Music } from './sargam';
+import type { Lyrics, Music } from './syllables';
 
 // Two stages before publishing (20261223100000_psalm_songs_two_stages.sql): the
 // poet, composer and reviewers work together in the draft, then one final review.
@@ -87,6 +87,8 @@ export interface SongDetail {
 		composer_name: string | null;
 		lyrics_version: number | null;
 		music_version: number | null;
+		approved_by_name: string | null;
+		approved_at: string | null;
 		published_at: string | null;
 		created_at: string;
 		updated_at: string;
@@ -123,7 +125,8 @@ export const saveLyrics = (id: string, body: Lyrics, note?: string) =>
 export const saveMusic = (id: string, body: Music, note?: string) =>
 	rpc<number>('psalm_song_save_music', { p_song: id, p_body: body, p_note: note || null });
 export const submitForReview = (id: string, note?: string) => rpc<Stage>('psalm_song_submit', { p_song: id, p_note: note || null });
-export const approve = (id: string, note?: string) => rpc<Stage>('psalm_song_approve', { p_song: id, p_note: note || null });
+export const approve = (id: string, note?: string) => rpc<string>('psalm_song_approve', { p_song: id, p_note: note || null });
+export const publish = (id: string, note?: string) => rpc<Stage>('psalm_song_publish', { p_song: id, p_note: note || null });
 export const sendBack = (id: string, to: Stage, note: string) => rpc<void>('psalm_song_send_back', { p_song: id, p_to: to, p_note: note });
 export const comment = (id: string, anchor: string, body: string, parent?: string) =>
 	rpc<string>('psalm_song_comment', { p_song: id, p_anchor: anchor, p_body: body, p_parent: parent ?? null });

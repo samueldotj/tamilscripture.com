@@ -4,7 +4,7 @@
 	// (about 145 kB) is imported only when a western song is on the screen. The note
 	// being sung is lit by its position among the drawn notes and rests.
 	import { abcLine, abcLyrics } from './western';
-	import type { ParsedLine } from './sargam';
+	import type { ParsedLine } from './syllables';
 
 	let {
 		notes,

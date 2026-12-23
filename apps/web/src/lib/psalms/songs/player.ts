@@ -1,9 +1,8 @@
-// Sings a sargam melody in the browser (docs/feature_psalm_songs.md §4): a soft
-// voice-like tone for the swaras over a tanpura-like drone on Sa and Pa. It is a
-// guide for poets, composers and reviewers to hear the tune, not a performance:
-// gamakas are not drawn. Everything is scheduled on one AudioContext up front,
+// Sings a song's melody in the browser (docs/feature_psalm_songs.md §4) with a
+// soft voice-like tone. It is a guide for poets, composers and reviewers to hear
+// the tune, not a performance. Everything is scheduled on one AudioContext up front,
 // and the note being sung is reported from the context's own clock.
-import type { ParsedLine } from './sargam';
+import type { ParsedLine } from './syllables';
 
 export interface PlaySection {
 	/** 'pallavi', 'anupallavi' or 'stanza:N' */
@@ -26,7 +25,7 @@ interface Ev {
 	place: Place;
 }
 
-export class SargamPlayer {
+export class MelodyPlayer {
 	private ctx: AudioContext | null = null;
 	private evs: Ev[] = [];
 	private t0 = 0;
@@ -35,12 +34,12 @@ export class SargamPlayer {
 
 	constructor(
 		public opts: {
-			saHz: number;
+			/** Hz of semitone 0 (middle C). */
+			baseHz: number;
 			/** Beats a minute. */
 			tempo: number;
-			/** Notes (units) a beat. */
-			speed: number;
-			drone?: boolean;
+			/** Cells a beat. */
+			perBeat: number;
 			onplace: (p: Place | null) => void;
 			onend: () => void;
 		}
@@ -62,7 +61,7 @@ export class SargamPlayer {
 		this.ctx = ctx;
 		if (ctx.state === 'suspended') await ctx.resume();
 
-		const unit = 60 / this.opts.tempo / Math.max(1, this.opts.speed);
+		const unit = 60 / this.opts.tempo / Math.max(1, this.opts.perBeat);
 		const master = ctx.createGain();
 		master.gain.value = 0.9;
 		master.connect(ctx.destination);
@@ -88,7 +87,7 @@ export class SargamPlayer {
 							if (n.kind === 'hold') len += n.dur * unit;
 							else if (n.kind !== 'bar') break;
 						}
-						this.tone(ctx, master, this.opts.saHz * Math.pow(2, c.semitone / 12), t, len);
+						this.tone(ctx, master, this.opts.baseHz * Math.pow(2, c.semitone / 12), t, len);
 					}
 					t += dur;
 				}
@@ -96,7 +95,6 @@ export class SargamPlayer {
 			t += unit * 2; // a breath between sections
 		}
 		this.total = t - start;
-		if (this.opts.drone !== false) this.droneFor(ctx, master, start - 0.2, t + 0.6);
 		this.t0 = start;
 		const tick = () => {
 			if (this.ctx !== ctx) return;
@@ -169,29 +167,6 @@ export class SargamPlayer {
 		for (const o of [o1, o2, lfo]) {
 			o.start(t);
 			o.stop(t + len + 0.05);
-		}
-	}
-
-	private droneFor(ctx: AudioContext, out: AudioNode, from: number, to: number) {
-		const sa = this.opts.saHz;
-		const lp = ctx.createBiquadFilter();
-		lp.type = 'lowpass';
-		lp.frequency.value = 1100;
-		const g = ctx.createGain();
-		g.gain.setValueAtTime(0, from);
-		g.gain.linearRampToValueAtTime(0.035, from + 0.6);
-		g.gain.setValueAtTime(0.035, Math.max(from + 0.6, to - 0.6));
-		g.gain.linearRampToValueAtTime(0, to);
-		lp.connect(g);
-		g.connect(out);
-		for (const hz of [sa / 2, (sa * 3) / 4, sa]) {
-			const o = ctx.createOscillator();
-			o.type = 'sawtooth';
-			o.frequency.value = hz;
-			o.detune.value = (Math.random() - 0.5) * 4;
-			o.connect(lp);
-			o.start(from);
-			o.stop(to);
 		}
 	}
 }

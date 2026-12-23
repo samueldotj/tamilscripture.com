@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The published Tamil songs of a psalm under "Sing this psalm" (docs/feature_psalm_songs.md §7):
-	// a chip per song when there are several, the raga and tala with the player, and the
-	// lyrics with the swaras above them.
+	// a chip per song when there are several, the key and time with the player, and the
+	// lyrics under the staff.
 	import type { PublishedSong } from './repo';
 	import SongSheet from './SongSheet.svelte';
 	import SongPlayer from './SongPlayer.svelte';
